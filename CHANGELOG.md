@@ -3,7 +3,23 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.1)
+## Unreleased (v0.2)
+
+- `tokenize`: loads Hugging Face `tokenizer.json` and reproduces tokenizers
+  0.20.3 exactly (IDs, tokens, rune and byte offsets) for
+  multilingual-e5-small, paraphrase-multilingual-MiniLM-L12-v2 and the tiny
+  test tokenizers (TOK-030). Unigram and WordPiece models; NFC/NFD/NFKC/NFKD,
+  Lowercase, StripAccents, BertNormalizer, Replace, Prepend and Precompiled
+  normalizers; BertPreTokenizer, WhitespaceSplit and Metaspace; Template,
+  Bert and Roberta post-processing; pairs, truncation, batch padding,
+  `Count`, `Decode`. Unsupported components fail with their name (TOK-001).
+- `internal/unicodedata`: Unicode 16.0 tables generated from the UCD, UAX #29
+  grapheme clusters and UAX #15 normalization, passing the official
+  conformance tests (ADR-004).
+- CI job `reference` downloads the pinned tokenizer files and runs the
+  reference tests; they fail instead of skipping when files are missing.
+
+## v0.1
 
 - Package layout with documented placeholders for all packages
   (`tokenize`, `encoder`, `index`, `pick`, `match`, `summarize`, `embed`).

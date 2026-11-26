@@ -9,9 +9,9 @@ vectors and finds what is similar, gopher-learn trains classifiers and regressor
 
 ## Status
 
-Early development. Milestone v0.1 (foundation) is in progress: the package `vec`, the shared numeric
-kernels and the binary file container are implemented and tested; the other packages are empty
-placeholders. The requirements live in [`docs/`](docs), the build order in
+Early development. Implemented and tested: `vec`, the shared numeric kernels and binary file
+container (v0.1), and `tokenize`, which reproduces Hugging Face tokenizers exactly for the supported
+models (v0.2). The other packages are placeholders. The requirements live in [`docs/`](docs), the build order in
 [`docs/11-roadmap.md`](docs/11-roadmap.md) and the execution plan in
 [`docs/12-execution-plan.md`](docs/12-execution-plan.md). Measured performance is in
 [`docs/performance.md`](docs/performance.md). The requirements are written in German, code and code

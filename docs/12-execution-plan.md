@@ -198,6 +198,7 @@ importieren.
 | 008 | Kernel-Strategie, Ergebnis Spike, Assembler ja/nein (D3) |
 | 009 | Standardmodell (D4) |
 | 010 | HNSW-Parameter und Reproduzierbarkeit |
+| 011 | Kompatibilitätsentscheidungen des Tokenizers (v0.2) |
 
 ---
 
@@ -267,6 +268,22 @@ Ziel: exakte Übereinstimmung mit `tokenizers` für alle Kandidatenmodelle.
 | 2.11 | SOLL: `vocab.txt` / `sentencepiece.bpe.model`-Lader; BPE | TOK-002, TOK-014 |
 
 Abnahme: IDs und Offsets exakt gleich für 100 % des Korpus bei allen Kandidatenmodellen.
+**Stand v0.2 (2026-11-26):**
+
+| # | Stand |
+|---|---|
+| 2.1 | erledigt: Generator, Unicode 16.0, Graphem- und Normalisierungs-Konformanztests vollständig grün (ADR-004) |
+| 2.2 | erledigt: Lader mit klaren Fehlern für nicht unterstützte Bestandteile |
+| 2.3 | erledigt, inklusive `Precompiled` (TOK-011 erweitert, B3) |
+| 2.4 | erledigt |
+| 2.5 | erledigt: Unigram und WordPiece |
+| 2.6 | erledigt (RobertaProcessing ohne `trim_offsets`) |
+| 2.7 | erledigt: Offsets, Kürzen, Paare, Padding, `Count`, `Decode` |
+| 2.8 | erledigt (ADR-011) |
+| 2.9 | erledigt: beide Kandidaten, Mini-Tokenizer und 5 synthetische Tokenizer stimmen exakt; CI-Job `reference` lädt die Dateien |
+| 2.10 | erledigt: Fuzz, Race, Benchmark. Kurzer Satz ≈ 14 µs (Ziel 20 µs erreicht), aber ≈ 140 Allokationen; allokationsfrei ist offen |
+| 2.11 | offen (SOLL): `vocab.txt`/`sentencepiece.bpe.model`-Lader, BPE |
+
 Hinweis: Ungültiges UTF-8 wird wie in Python pro Byte durch U+FFFD ersetzt, nicht wie bei
 `strings.ToValidUTF8` (ADR-006).
 Risiko: Offsets nach `Precompiled`-Normalisierung (Ausrichtung Original ↔ normalisiert) sind fehleranfällig;

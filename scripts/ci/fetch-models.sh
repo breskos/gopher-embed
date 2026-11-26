@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Downloads the model files needed by reference tests into the Hugging Face
+# cache layout (models--org--name/snapshots/<revision>/<file>).
+# Revisions are pinned; keep them in sync with internal/testcorpus and
+# scripts/reference/generate.py. Changing this file invalidates the CI cache.
+set -euo pipefail
+root=${1:?cache directory}
+fetch() {
+  local repo=$1 rev=$2 file=$3
+  local dir="$root/models--${repo//\//--}/snapshots/$rev"
+  [[ -s "$dir/$file" ]] && return
+  mkdir -p "$dir"
+  curl -sfSL --retry 3 -o "$dir/$file.tmp" "https://huggingface.co/$repo/resolve/$rev/$file"
+  mv "$dir/$file.tmp" "$dir/$file"
+  echo "fetched $repo@$rev/$file"
+}
+fetch intfloat/multilingual-e5-small 614241f622f53c4eeff9890bdc4f31cfecc418b3 tokenizer.json
+fetch sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 e8f8c211226b894fcb81acc59f3b34ba3efd5f42 tokenizer.json

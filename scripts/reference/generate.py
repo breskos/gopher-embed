@@ -116,24 +116,84 @@ def write_f32_gz(path, matrix):
 # --- tokenize ----------------------------------------------------------------
 
 
+def enc_row(enc, **extra):
+    row = {
+        "ids": enc.ids,
+        "tokens": enc.tokens,
+        "type_ids": enc.type_ids,
+        "attention_mask": enc.attention_mask,
+        # Python tokenizers reports offsets in Unicode code points.
+        "offsets": [list(o) for o in enc.offsets],
+    }
+    row.update(extra)
+    return row
+
+
 def tokenize_rows(tok):
     tok.no_truncation()
     tok.no_padding()
     rows = []
     for case_id, text in corpus():
         enc = tok.encode(text)
-        rows.append(
-            {
-                "id": case_id,
-                "ids": enc.ids,
-                "tokens": enc.tokens,
-                "type_ids": enc.type_ids,
-                "attention_mask": enc.attention_mask,
-                # Python tokenizers reports offsets in Unicode code points.
-                "offsets": [list(o) for o in enc.offsets],
-            }
-        )
+        rows.append(enc_row(enc, id=case_id, decoded=tok.decode(enc.ids)))
     return rows
+
+
+def pair_rows(tok):
+    """Pairs, truncation and padding (TOK-021 – TOK-023)."""
+    rows = []
+    triples = read_jsonl(SIMILARITY)
+    texts = [t for _, t in corpus()]
+    tok.no_padding()
+    for tr in triples:
+        tok.no_truncation()
+        rows.append(enc_row(tok.encode(tr["query"], tr["similar"]), id=tr["id"] + "/pair"))
+        for max_len, strategy in ((12, "longest_first"), (7, "longest_first"), (14, "only_second")):
+            tok.enable_truncation(max_length=max_len, strategy=strategy)
+            try:
+                enc = tok.encode(tr["query"], tr["similar"])
+            except Exception as e:  # strategy cannot satisfy max_length
+                rows.append({"id": "%s/pair/%s/%d" % (tr["id"], strategy, max_len), "error": str(e)})
+                continue
+            rows.append(enc_row(enc, id="%s/pair/%s/%d" % (tr["id"], strategy, max_len)))
+        tok.enable_truncation(max_length=8)
+        rows.append(enc_row(tok.encode(tr["query"]), id=tr["id"] + "/single/8"))
+    tok.no_truncation()
+    pad_id = tok.token_to_id("<pad>")
+    pad_token = "<pad>"
+    if pad_id is None:
+        pad_id, pad_token = tok.token_to_id("[PAD]"), "[PAD]"
+    tok.enable_padding(pad_id=pad_id, pad_token=pad_token)
+    for i, enc in enumerate(tok.encode_batch(texts[:6])):
+        rows.append(enc_row(enc, id="batch/%d" % i))
+    tok.no_padding()
+    return rows
+
+
+def component_configs():
+    """Synthetic tokenizers that combine components the candidate models do
+    not use, so every supported component is checked against tokenizers."""
+    from tokenizers import Tokenizer
+
+    base = os.path.join(ROOT, "testdata", "tinymodel")
+    wp = json.load(open(os.path.join(base, "wordpiece", "tokenizer.json"), encoding="utf-8"))
+    uni = json.load(open(os.path.join(base, "unigram", "tokenizer.json"), encoding="utf-8"))
+    specials = [
+        {"id": 0, "content": "<s>", "single_word": False, "lstrip": False, "rstrip": False, "normalized": False, "special": True},
+        {"id": 2, "content": "</s>", "single_word": False, "lstrip": False, "rstrip": False, "normalized": False, "special": True},
+        {"id": 3, "content": "<unk>", "single_word": False, "lstrip": True, "rstrip": True, "normalized": False, "special": True},
+    ]
+    configs = {
+        "bert-lowercase": dict(wp, normalizer={"type": "BertNormalizer", "clean_text": True, "handle_chinese_chars": True, "strip_accents": None, "lowercase": True}),
+        "nfd-strip-lower": dict(wp, normalizer={"type": "Sequence", "normalizers": [{"type": "NFD"}, {"type": "StripAccents"}, {"type": "Lowercase"}]},
+                                pre_tokenizer={"type": "WhitespaceSplit"}),
+        "nfc-prepend-first": dict(uni, normalizer={"type": "Sequence", "normalizers": [{"type": "NFC"}, {"type": "Prepend", "prepend": "\u2581"}]},
+                                  pre_tokenizer={"type": "Metaspace", "replacement": "\u2581", "prepend_scheme": "first", "split": False}),
+        "nfkd-replace": dict(uni, normalizer={"type": "Sequence", "normalizers": [{"type": "NFKD"}, {"type": "Replace", "pattern": {"String": "e"}, "content": "EE"}]}),
+        "roberta-added": dict(uni, added_tokens=specials,
+                              post_processor={"type": "RobertaProcessing", "sep": ["</s>", 2], "cls": ["<s>", 0], "trim_offsets": False, "add_prefix_space": False}),
+    }
+    return {name: (json.dumps(cfg, ensure_ascii=False), Tokenizer.from_str(json.dumps(cfg))) for name, cfg in configs.items()}
 
 
 def cmd_tokenize(args):
@@ -144,6 +204,7 @@ def cmd_tokenize(args):
         tok = Tokenizer.from_pretrained(m["repo"], revision=m["revision"])
         meta = {"model": m["repo"], "revision": m["revision"], "offset_unit": "codepoint", "versions": versions()}
         write_jsonl_gz(os.path.join(out, slug + ".jsonl.gz"), meta, tokenize_rows(tok))
+        write_jsonl_gz(os.path.join(out, slug + ".pairs.jsonl.gz"), meta, pair_rows(tok))
         print("wrote", slug)
     # Tiny tokenizers checked in under testdata/tinymodel.
     for name in ("wordpiece", "unigram"):
@@ -154,7 +215,23 @@ def cmd_tokenize(args):
         tok = Tokenizer.from_file(path)
         meta = {"model": "tiny-" + name, "offset_unit": "codepoint", "versions": versions()}
         write_jsonl_gz(os.path.join(out, "tiny-" + name + ".jsonl.gz"), meta, tokenize_rows(tok))
+        write_jsonl_gz(os.path.join(out, "tiny-" + name + ".pairs.jsonl.gz"), meta, pair_rows(tok))
         print("wrote tiny", name)
+    extra = ["Hallo <unk> Welt", "<s>Hallo</s>", "a<unk>b", "  <unk>  ", "İstanbul ǅemal Ⅻ ﬁx"]
+    comp_dir = os.path.join(ROOT, "testdata", "reference", "tokenize", "components")
+    for name, (cfg, tok) in component_configs().items():
+        os.makedirs(comp_dir, exist_ok=True)
+        with open(os.path.join(comp_dir, name + ".tokenizer.json"), "w", encoding="utf-8") as f:
+            f.write(cfg)
+        rows = tokenize_rows(tok)
+        for i, text in enumerate(extra):
+            enc = tok.encode(text)
+            rows.append(enc_row(enc, id="extra-%d" % i, text=text, decoded=tok.decode(enc.ids)))
+        enc = tok.encode("Wo trinkt Lea Kaffee?", "Im Café Krone.")
+        rows.append(enc_row(enc, id="pair", text="Wo trinkt Lea Kaffee?", decoded=""))
+        meta = {"model": "component-" + name, "offset_unit": "codepoint", "versions": versions()}
+        write_jsonl_gz(os.path.join(comp_dir, name + ".jsonl.gz"), meta, rows)
+        print("wrote component", name)
 
 
 # --- embed -------------------------------------------------------------------

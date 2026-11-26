@@ -2,6 +2,7 @@ package testcorpus
 
 import (
 	"math"
+	"os"
 	"path/filepath"
 	"testing"
 	"unicode/utf8"
@@ -116,5 +117,69 @@ func TestEmbedReferences(t *testing.T) {
 	}
 	if _, _, err := EmbedReference(t.TempDir()); err == nil {
 		t.Error("empty directory accepted")
+	}
+}
+
+func TestModelFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOPHER_EMBED_HF_CACHE", dir)
+	t.Setenv("HF_HOME", filepath.Join(dir, "hf-home"))
+	m := Model{Slug: "x", Repo: "org/name", Revision: "abc"}
+	if got := m.File("tokenizer.json"); got != "" {
+		t.Errorf("File = %q before the file exists", got)
+	}
+	snap := filepath.Join(dir, "hf-home", "hub", "models--org--name", "snapshots", "abc")
+	if err := os.MkdirAll(snap, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(snap, "tokenizer.json")
+	if err := os.WriteFile(want, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.File("tokenizer.json"); got != want {
+		t.Errorf("File = %q, want %q", got, want)
+	}
+}
+
+type fakeT struct{ skipped, failed bool }
+
+func (*fakeT) Helper()                 {}
+func (f *fakeT) Skipf(string, ...any)  { f.skipped = true }
+func (f *fakeT) Fatalf(string, ...any) { f.failed = true }
+
+func TestSkipOrFail(t *testing.T) {
+	t.Setenv("GOPHER_EMBED_REQUIRE_MODELS", "")
+	var f fakeT
+	SkipOrFail(&f, "missing %s", "x")
+	if !f.skipped || f.failed {
+		t.Errorf("without REQUIRE: %+v", f)
+	}
+	t.Setenv("GOPHER_EMBED_REQUIRE_MODELS", "1")
+	f = fakeT{}
+	SkipOrFail(&f, "missing %s", "x")
+	if !f.failed {
+		t.Errorf("with REQUIRE: %+v", f)
+	}
+}
+
+func TestReferenceErrors(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(`{"ids":["a"],"count":1,"dim":2}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := EmbedReference(dir); err == nil {
+		t.Error("missing vectors accepted")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(`{"ids":["a"],"count":2,"dim":2}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := EmbedReference(dir); err == nil {
+		t.Error("inconsistent meta accepted")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(`{`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := EmbedReference(dir); err == nil {
+		t.Error("broken meta accepted")
 	}
 }
