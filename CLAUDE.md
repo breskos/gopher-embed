@@ -24,6 +24,7 @@ Diese Dateien sind das Ergebnis des Requirements Engineering. Baue die Bibliothe
 10. `docs/09-nichtfunktional.md` – Leistung, Robustheit, Tests, Lizenz
 11. `docs/10-offene-fragen.md` – noch nicht entschiedene Punkte
 12. `docs/11-roadmap.md` – Meilensteine
+13. `docs/12-execution-plan.md` – Umsetzungsplan: Befunde, Entscheidungsbedarf, Arbeitspakete je Meilenstein
 
 ## Kennzeichnung der Anforderungen
 

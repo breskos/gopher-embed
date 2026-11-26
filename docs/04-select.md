@@ -1,4 +1,6 @@
-# 04 – Bewertung, Auswahl, Budget, Cache (`select`)
+# 04 – Bewertung, Auswahl, Budget, Cache (`pick`)
+
+Paketname `pick` statt `select`, weil `select` ein Go-Schlüsselwort ist (siehe `docs/adr/001-package-name-pick.md`).
 
 Ein Index liefert Ähnliches. Für einen guten Prompt braucht man mehr: die richtige Mischung aus
 relevant, aktuell und wichtig, ohne Wiederholungen, passend zum Platz im Prompt.

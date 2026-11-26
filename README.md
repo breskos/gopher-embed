@@ -9,8 +9,12 @@ vectors and finds what is similar, gopher-learn trains classifiers and regressor
 
 ## Status
 
-Not implemented yet. The requirements are complete and live in [`docs/`](docs); the build order is in
-[`docs/11-roadmap.md`](docs/11-roadmap.md). The requirements are written in German, code and code
+Early development. Milestone v0.1 (foundation) is in progress: the package `vec`, the shared numeric
+kernels and the binary file container are implemented and tested; the other packages are empty
+placeholders. The requirements live in [`docs/`](docs), the build order in
+[`docs/11-roadmap.md`](docs/11-roadmap.md) and the execution plan in
+[`docs/12-execution-plan.md`](docs/12-execution-plan.md). Measured performance is in
+[`docs/performance.md`](docs/performance.md). The requirements are written in German, code and code
 documentation will be in English.
 
 | Package | Purpose |
@@ -19,7 +23,7 @@ documentation will be in English.
 | `encoder` | BERT and XLM-RoBERTa inference, float32 and int8 |
 | `vec` | Vector helpers, conversion for gopher-learn |
 | `index` | Vector index with namespaces, metadata filters and atomic persistence |
-| `select` | Scoring by relevance, recency and importance, MMR, token budgets, semantic cache |
+| `pick` | Scoring by relevance, recency and importance, MMR, token budgets, semantic cache |
 | `match` | Gazetteer, fuzzy and pattern matching for German text |
 | `summarize` | Sentence splitting, grouping, TextRank |
 | `rerank`, `nli` | Cross-encoder and natural language inference (later) |
