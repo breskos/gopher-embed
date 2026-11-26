@@ -1,0 +1,31 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/gopher-embed
+
+# Test binaries and coverage
+*.test
+*.out
+coverage.html
+coverage.txt
+*.coverprofile
+
+# Model packages are downloaded with `gopher-embed fetch`, never committed (NFA-044).
+# The tiny test model in testdata/ (ENC-052) is committed.
+/models/
+
+# Local reference-generation environment (scripts/reference)
+.venv/
+__pycache__/
+
+# Go workspace
+go.work
+go.work.sum
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
