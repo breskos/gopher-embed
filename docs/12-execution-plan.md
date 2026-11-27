@@ -132,7 +132,7 @@ wichtigsten als Aliase (`var ErrModelMismatch = index.ErrModelMismatch`). Altern
 | D5 | ~~Standard-Indexformat~~ | OFE-05 | erledigt | **entschieden [E]: Verzeichnis mit einer Datei pro Namespace**; eine Datei bleibt wählbar |
 | D6 | Matryoshka-Kürzung | OFE-06 | v0.5 | als Option im Modellpaket vorsehen, nicht Standard |
 | D7 | Sprachen für Satzzerlegung/Muster | OFE-08 | v0.7 | **Entschieden [E] 2026-11-27:** Deutsch + Englisch; Sprache als austauschbare Regel-Tabelle (`match.Language`, v0.7) |
-| D8 | NLI-Modell / DeBERTa | OFE-04 | v0.10 | später |
+| D8 | NLI-Modell / DeBERTa | OFE-04 | v0.10 | **Entschieden [E] 2026-11-28: mDeBERTa-v3 multilingual** (PAWS-X-Test F1 0,75 gegenüber 0,64 für XLM-R-large); DeBERTa-v2-Architektur muss in Go gebaut werden |
 | D9 | CI-Plattform und Modell-Cache | NFA-031 | v0.1 | GitHub Actions, `actions/cache` für `models/`, Download per `gopher-embed fetch` (ab v0.3) |
 
 OFE-02 (Repo-Name) und OFE-07 (Dach-Repo) blockieren nichts; Modulpfad bleibt
