@@ -227,6 +227,12 @@ func (m *Model) Embed(ctx context.Context, texts []string, role Role) ([][]float
 	return out, nil
 }
 
+// EmbedDocuments embeds texts in the Passage role. It makes Model an
+// index.Encoder for index.Rebuild (IDX-043).
+func (m *Model) EmbedDocuments(ctx context.Context, texts []string) ([][]float32, error) {
+	return m.Embed(ctx, texts, Passage)
+}
+
 // embedInputs runs the encoder in batches of at most maxBatch tokens,
 // sorted by length, and restores the input order.
 func (m *Model) embedInputs(ctx context.Context, inputs []encoder.Input) ([][]float32, error) {

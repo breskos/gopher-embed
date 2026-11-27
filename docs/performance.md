@@ -83,5 +83,16 @@ more cores, which raises throughput further.
 | NFA-012 memory | < 200 MB | < 200 MB | 137 MB |
 | TOK-040 tokenizer | < 20 µs | < 20 µs | 14 µs |
 
+## Index (v0.5)
+
+`go test -run '^$' -bench 'Search|Load' ./index/`, Apple M1.
+
+| | float32 | int8 | target (IDX-050) |
+|---|---|---|---|
+| exact search, 10 000 × 384, top 10 | 0.38 ms | 0.38 ms | < 1 ms |
+| same with a filter on half the entries | 0.32 ms | 0.29 ms | |
+| load 100 000 × 384 | 196 ms | 126 ms | < 200 ms |
+
 ## Not measured yet
-index search and loading (IDX-050), name matching (MAT-032).
+
+HNSW search (IDX-050, v0.9), name matching (MAT-032).

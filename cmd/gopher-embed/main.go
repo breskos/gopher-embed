@@ -29,10 +29,13 @@ Commands:
   embed <package>     read texts (one per line) from stdin, write JSON lines
   quantize <pkg> <dst> write an int8 copy of a package and report its quality
   bench <package>     measure load time, memory, latency and throughput
+  index <pkg> <index> build an index from JSON lines on stdin
+  search <index> <pkg> "query"  search an index
+  inspect <index>     show model, namespaces and sizes of an index
   version             print the version
 
 Run "gopher-embed <command> -h" for the flags of a command.
-Planned (docs/11-roadmap.md): search, inspect, verify.
+Planned (docs/11-roadmap.md): verify.
 `
 
 type env struct {
@@ -66,6 +69,12 @@ func run(ctx context.Context, args []string, e env) int {
 		err = cmdManifest(args[1:], e)
 	case "embed":
 		err = cmdEmbed(ctx, args[1:], e)
+	case "index":
+		err = cmdIndex(ctx, args[1:], e)
+	case "search":
+		err = cmdSearch(ctx, args[1:], e)
+	case "inspect":
+		err = cmdInspect(args[1:], e)
 	case "bench":
 		err = cmdBench(ctx, args[1:], e)
 	case "quantize":
