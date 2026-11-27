@@ -9,9 +9,26 @@ vectors and finds what is similar, gopher-learn trains classifiers and regressor
 
 ## Status
 
-Early development. Milestone v0.1 (foundation) is in progress: the package `vec`, the shared numeric
-kernels and the binary file container are implemented and tested; the other packages are empty
-placeholders. The requirements live in [`docs/`](docs), the build order in
+Early development. Implemented and tested: `vec`, kernels and file container (v0.1), `tokenize`
+(v0.2), `encoder` and `embed` with the `fetch` and `embed` commands (v0.3). Embeddings match
+sentence-transformers within 1e-6 for multilingual-e5-small and paraphrase-multilingual-MiniLM-L12-v2.
+Index, selection, matching and summarization are placeholders.
+
+## Quick start
+
+```bash
+go install github.com/breskos/gopher-embed/cmd/gopher-embed@latest
+gopher-embed fetch intfloat/multilingual-e5-small    # the only step that uses the network
+```
+
+```go
+m, err := embed.Load("models/multilingual-e5-small")
+docs, err := m.Embed(ctx, []string{"Lea trinkt Kaffee im Café Krone."}, embed.Passage)
+q, err := m.EmbedOne(ctx, "Wo trinkt Lea Kaffee?", embed.Query)
+score := vec.Dot(q, docs[0]) // e5 vectors are normalized
+```
+
+Role prefixes such as `query: ` are part of the model package; callers never add them. The requirements live in [`docs/`](docs), the build order in
 [`docs/11-roadmap.md`](docs/11-roadmap.md) and the execution plan in
 [`docs/12-execution-plan.md`](docs/12-execution-plan.md). Measured performance is in
 [`docs/performance.md`](docs/performance.md). The requirements are written in German, code and code

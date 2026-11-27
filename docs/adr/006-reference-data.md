@@ -32,10 +32,15 @@ checked-in results (ENC-051).
 - Gzip files are written with `mtime=0` and torch runs single-threaded, so
   regenerating with the same versions gives byte-identical files (checked
   2026-11-26 by running the script twice).
-- Invalid UTF-8 is decoded by Python with one U+FFFD per invalid byte for the
-  corpus cases; the Go tokenizer must use the same rule, not
-  `strings.ToValidUTF8`, which merges runs into one replacement character
-  (TOK-032).
+- Invalid UTF-8 is decoded by Python with the "maximal subpart" rule (one
+  U+FFFD per truncated sequence, otherwise per invalid byte); the Go
+  tokenizer uses the same rule, not `strings.ToValidUTF8`, which merges runs
+  into one replacement character (TOK-032, ADR-011).
+- Besides the corpus, `<model>.pairs.jsonl.gz` holds pairs, truncation with
+  `longest_first` and `only_second` (including a case that must fail), single
+  truncation and batch padding; each corpus row also holds `decoded`.
+  `tokenize/components/` holds synthetic tokenizers that combine components
+  the candidate models do not use, with their expected encodings.
 - Model revisions and library versions are pinned in the script and in
   `scripts/reference/requirements.txt`.
 

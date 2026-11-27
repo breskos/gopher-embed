@@ -40,8 +40,32 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ matrix.go }}
+      # Real models are not available here, so their tests skip; they run
+      # in the "reference" job (too slow under the race detector anyway).
       - name: test with race detector
         run: go test -race -count=1 ./...
+
+  # Reference tests against real model files (TOK-030, ENC-050, ENC-053,
+  # NFA-031). The files
+  # are downloaded at pinned revisions and cached; they are never committed.
+  reference:
+    runs-on: ubuntu-latest
+    env:
+      GOPHER_EMBED_HF_CACHE: ${{ github.workspace }}/.hf-cache
+      GOPHER_EMBED_REQUIRE_MODELS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/cache@v4
+        with:
+          path: .hf-cache
+          key: hf-${{ hashFiles('scripts/ci/fetch-models.sh') }}
+      - name: fetch model files
+        run: scripts/ci/fetch-models.sh "$GOPHER_EMBED_HF_CACHE"
+      - name: reference tests
+        run: go test -count=1 -run 'Reference|GermanQuality' ./...
 
   coverage:
     runs-on: ubuntu-latest

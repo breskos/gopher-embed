@@ -198,6 +198,8 @@ importieren.
 | 008 | Kernel-Strategie, Ergebnis Spike, Assembler ja/nein (D3) |
 | 009 | Standardmodell (D4) |
 | 010 | HNSW-Parameter und Reproduzierbarkeit |
+| 011 | Kompatibilitätsentscheidungen des Tokenizers (v0.2) |
+| 012 | Vorwärtsrechnung ohne Padding, Textvorbereitung wie sentence-transformers (v0.3) |
 
 ---
 
@@ -267,6 +269,22 @@ Ziel: exakte Übereinstimmung mit `tokenizers` für alle Kandidatenmodelle.
 | 2.11 | SOLL: `vocab.txt` / `sentencepiece.bpe.model`-Lader; BPE | TOK-002, TOK-014 |
 
 Abnahme: IDs und Offsets exakt gleich für 100 % des Korpus bei allen Kandidatenmodellen.
+**Stand v0.2 (2026-11-26):**
+
+| # | Stand |
+|---|---|
+| 2.1 | erledigt: Generator, Unicode 16.0, Graphem- und Normalisierungs-Konformanztests vollständig grün (ADR-004) |
+| 2.2 | erledigt: Lader mit klaren Fehlern für nicht unterstützte Bestandteile |
+| 2.3 | erledigt, inklusive `Precompiled` (TOK-011 erweitert, B3) |
+| 2.4 | erledigt |
+| 2.5 | erledigt: Unigram und WordPiece |
+| 2.6 | erledigt (RobertaProcessing ohne `trim_offsets`) |
+| 2.7 | erledigt: Offsets, Kürzen, Paare, Padding, `Count`, `Decode` |
+| 2.8 | erledigt (ADR-011) |
+| 2.9 | erledigt: beide Kandidaten, Mini-Tokenizer und 5 synthetische Tokenizer stimmen exakt; CI-Job `reference` lädt die Dateien |
+| 2.10 | erledigt: Fuzz, Race, Benchmark. Kurzer Satz ≈ 14 µs (Ziel 20 µs erreicht), aber ≈ 140 Allokationen; allokationsfrei ist offen |
+| 2.11 | offen (SOLL): `vocab.txt`/`sentencepiece.bpe.model`-Lader, BPE |
+
 Hinweis: Ungültiges UTF-8 wird wie in Python pro Byte durch U+FFFD ersetzt, nicht wie bei
 `strings.ToValidUTF8` (ADR-006).
 Risiko: Offsets nach `Precompiled`-Normalisierung (Ausrichtung Original ↔ normalisiert) sind fehleranfällig;
@@ -293,6 +311,26 @@ Ziel: ein Kandidatenmodell liefert Embeddings mit Kosinus ≥ 0,9999 zur Referen
 
 Abnahme: Kosinus ≥ 0,9999 und max. Abweichung < 1e-4 für mindestens ein Kandidatenmodell;
 `GOMAXPROCS=1` vs. `N` bit-identisch.
+
+**Stand v0.3 (2026-11-26):**
+
+| # | Stand |
+|---|---|
+| 3.1 | erledigt: `internal/safetensors` (F32/F16/BF16/F64), Fuzz-Test |
+| 3.2 | erledigt |
+| 3.3 | erledigt: fehlende, überzählige, falsch geformte Tensoren mit Namen; NaN/Inf; Präfixe `bert.`/`roberta.` |
+| 3.4 | erledigt, ohne Padding (ADR-012) |
+| 3.5 | erledigt: mean, cls, max, mean_sqrt_len, Normalize |
+| 3.6 | erledigt: einzeln = Stapel bit-identisch, Worker-Zahl egal, Abbruch zwischen Schichten |
+| 3.7 | erledigt: Kürzen oder überlappende Fenster (`embed.LongText`, `EmbedChunks`) |
+| 3.8 | erledigt, geprüft mit Mini-XLM-R (BF16, CLS, Normalize, gelu_new) |
+| 3.9 | erledigt: `embed.Load`, `Embed`, `EmbedOne`, `Embedder`, Manifest mit SHA-256, Rollen und Präfixe, `slog` |
+| 3.10 | erledigt: `fetch` (echt gegen Hugging Face getestet), `embed`, zusätzlich `manifest` |
+| 3.11 | erledigt: e5 max. Abweichung 2,5·10⁻⁷, paraphrase 6,3·10⁻⁷; ENC-053 16/16 für beide; CI-Job `reference` lädt die Modelle |
+| 3.12 | offen: Leitfaden „Modell vorbereiten“ (Kurzform im README) |
+
+Gemessen (M1, e5-small, ein kurzer Satz mit 11 Tokens): 43 ms auf einem Kern, 17 ms auf allen Kernen;
+Stapel: 24 Sätze/s auf einem Kern, 58 Sätze/s auf allen. Optimierung folgt in v0.4.
 
 ### v0.4 – Schnell
 

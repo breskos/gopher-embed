@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // ReferenceDir returns the absolute path of testdata/reference.
@@ -40,6 +41,13 @@ type TokenizeRow struct {
 	TypeIDs       []int    `json:"type_ids"`
 	AttentionMask []int    `json:"attention_mask"`
 	Offsets       [][2]int `json:"offsets"`
+	// Text is the input for rows that are not corpus cases.
+	Text string `json:"text"`
+	// Decoded is tokenizer.decode(ids) with special tokens skipped.
+	Decoded string `json:"decoded"`
+	// Error is set instead of the fields above when the reference failed,
+	// for example because a truncation strategy could not be satisfied.
+	Error string `json:"error"`
 }
 
 // TokenizeReference loads testdata/reference/tokenize/<name>.jsonl.gz.
@@ -132,4 +140,59 @@ func EmbedReference(dir string) (EmbedMeta, [][]float32, error) {
 		vecs[i] = v
 	}
 	return meta, vecs, nil
+}
+
+// SkipOrFail skips a test that needs a model file which is not available,
+// or fails it if GOPHER_EMBED_REQUIRE_MODELS is set (as in CI), so that
+// reference tests cannot pass by being skipped.
+func SkipOrFail(t interface {
+	Helper()
+	Skipf(string, ...any)
+	Fatalf(string, ...any)
+}, format string, args ...any) {
+	t.Helper()
+	if os.Getenv("GOPHER_EMBED_REQUIRE_MODELS") != "" {
+		t.Fatalf(format+" (GOPHER_EMBED_REQUIRE_MODELS is set)", args...)
+	}
+	t.Skipf(format, args...)
+}
+
+// Model is a pinned Hugging Face model used in reference tests.
+type Model struct {
+	Slug     string // name of the reference files
+	Repo     string
+	Revision string
+}
+
+// CandidateModels are the models with checked-in reference values
+// (ADR-003). Keep in sync with scripts/reference/generate.py.
+var CandidateModels = []Model{
+	{"multilingual-e5-small", "intfloat/multilingual-e5-small", "614241f622f53c4eeff9890bdc4f31cfecc418b3"},
+	{"paraphrase-multilingual-minilm-l12-v2", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"},
+}
+
+// File returns the path of a file of the model in the Hugging Face cache
+// layout (models--org--name/snapshots/<revision>/<file>) below
+// $GOPHER_EMBED_HF_CACHE, $HF_HOME/hub or ~/.cache/huggingface/hub. It
+// returns "" if the file does not exist; tests then skip (NFA-031: model
+// files are cached, never checked in).
+func (m Model) File(name string) string {
+	var roots []string
+	if d := os.Getenv("GOPHER_EMBED_HF_CACHE"); d != "" {
+		roots = append(roots, d)
+	}
+	if d := os.Getenv("HF_HOME"); d != "" {
+		roots = append(roots, filepath.Join(d, "hub"))
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		roots = append(roots, filepath.Join(home, ".cache", "huggingface", "hub"))
+	}
+	dir := "models--" + strings.ReplaceAll(m.Repo, "/", "--")
+	for _, root := range roots {
+		p := filepath.Join(root, dir, "snapshots", m.Revision, name)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
 }
