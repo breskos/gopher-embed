@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"path/filepath"
 
 	"github.com/breskos/gopher-embed/internal/fileformat"
@@ -197,12 +196,7 @@ func align8(n int) int { return (n + 7) &^ 7 }
 // loadGemb reads model.gemb and checks it against the configuration from
 // config.json.
 func loadGemb(path string, cfg Config) (*weights, string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, "", err
-	}
-	defer f.Close()
-	hdr, payload, err := fileformat.Decode(f, fileformat.KindModel, 1<<34)
+	hdr, payload, err := fileformat.DecodeFile(path, fileformat.KindModel)
 	if err != nil {
 		return nil, "", fmt.Errorf("%w: %s: %v", ErrCorruptFile, filepath.Base(path), err)
 	}

@@ -3,7 +3,23 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.4)
+## Unreleased (v0.5)
+
+- `index`: vector index with namespaces, typed metadata (string, int,
+  float, time, bool, tags), filter expressions applied during the search,
+  exact top-k search with deterministic ordering, batch search, float32 or
+  int8 storage with optional rescoring, deletion marks and compaction,
+  namespace delete/copy/rename (IDX-001 ff., ADR-014).
+- Persistence to a directory with one file per namespace (default, OFE-05
+  decided; only changed namespaces are written) or to one file, atomic, deterministic, checksummed,
+  fuzz-tested; model ID checked on load (LP-5).
+- `index.Rebuild` from documents and an encoder; `embed.Model` gained
+  `EmbedDocuments`.
+- CLI: `index`, `search`, `inspect`.
+- `fileformat.DecodeFile` reads files with one allocation (faster loading
+  of indexes and int8 models).
+
+## v0.4
 
 - int8 models: weights and the word embedding table stored as int8 with
   per-channel scales, arithmetic in float32 (ADR-013). e5-small: 471 MB →

@@ -3,6 +3,7 @@ package fileformat
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -206,4 +207,39 @@ func FuzzDecode(f *testing.F) {
 			t.Fatal("decode/encode not stable")
 		}
 	})
+}
+
+func TestDecodeFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f")
+	payload := bytes.Repeat([]byte("xyz"), 1000)
+	os.WriteFile(path, encode(t, KindModel, 4, payload), 0o644)
+	hdr, got, err := DecodeFile(path, KindModel)
+	if err != nil || hdr.Version != 4 || !bytes.Equal(got, payload) {
+		t.Fatalf("DecodeFile: %v, %+v", err, hdr)
+	}
+	if _, _, err := DecodeFile(path, KindIndex); !errors.Is(err, ErrWrongKind) {
+		t.Errorf("kind: %v", err)
+	}
+	good, _ := os.ReadFile(path)
+	cases := map[string][]byte{
+		"empty":     {},
+		"short":     good[:10],
+		"truncated": good[:len(good)-1],
+		"length":    append(bytes.Clone(good), 0),
+	}
+	for _, i := range []int{0, 12, HeaderSize + 5, len(good) - 1} {
+		b := bytes.Clone(good)
+		b[i] ^= 1
+		cases[fmt.Sprint("flip", i)] = b
+	}
+	for name, b := range cases {
+		os.WriteFile(path, b, 0o644)
+		if _, _, err := DecodeFile(path, KindModel); !errors.Is(err, ErrCorrupt) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, _, err := DecodeFile(filepath.Join(dir, "missing"), KindModel); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("missing: %v", err)
+	}
 }
