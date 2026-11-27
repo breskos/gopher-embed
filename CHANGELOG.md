@@ -3,7 +3,17 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.4)
+## Unreleased (v0.6)
+
+- `pick` (SEL-001 ff.): `Scorer` combines relevance, recency (half-life in
+  simulation time) and importance with weights, min-max or fixed scaling,
+  and explains every score; `MMR`; `RemoveDuplicates` keeping the higher
+  score, the more important or the newer entry; `Fill` with token-budget
+  pots and carry-over, output by score or chronological; semantic `Cache`
+  with scope, threshold, LRU, maximum age and hit/savings counters.
+- Guide `docs/guide-retrieval.md`: model, index, search, selection, cache.
+
+## v0.4
 
 - int8 models: weights and the word embedding table stored as int8 with
   per-channel scales, arithmetic in float32 (ADR-013). e5-small: 471 MB →

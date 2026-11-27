@@ -392,6 +392,18 @@ entwickelt werden (Testvektoren zufällig mit Seed).
 | 6.4 | Semantischer Cache: Schlüsselmetadaten, Schwelle, LRU, Alter in Simulationszeit, Kennzahlen | SEL-030–033 |
 | 6.5 | Determinismus: Gleichstand → ID; Leitfaden „Abruf für LLM-Prompts“ | SEL-041, NFA-041 |
 
+**Stand v0.6 (2026-11-27):**
+
+| # | Stand |
+|---|---|
+| 6.1 | erledigt: `pick.Candidate` unabhängig vom Index, `Scorer` mit Gewichten, Halbwertszeit, MinMax oder feste Skala, Felder per Name, Erklärung je Eintrag |
+| 6.2 | erledigt: `MMR`, `RemoveDuplicates` mit Regel (Score, wichtiger, neuer) |
+| 6.3 | erledigt: `Fill` mit Töpfen, Weitergabe von Restbudget, Ausgabe nach Score oder chronologisch |
+| 6.4 | erledigt: `Cache` mit Bereich (`Scope`), Schwelle, LRU, Alter in Simulationszeit, Trefferquote und Einsparung |
+| 6.5 | erledigt: Gleichstand nach ID; Leitfaden `docs/guide-retrieval.md` |
+
+Kette aus Bewertung, Duplikaten, MMR und Budget für 200 Kandidaten mit 384 Dimensionen: 4,8 ms (M1, ein Aufruf).
+
 Ebenfalls parallelisierbar (hängt nur von `vec` ab).
 
 ### v0.7 – Namen und Muster (`match`)
