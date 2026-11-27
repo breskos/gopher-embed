@@ -58,6 +58,13 @@ type Options struct {
 	// which it is compacted automatically (IDX-031); 0 means 0.25, a value
 	// ≥ 1 disables automatic compaction.
 	CompactRatio float64
+	// ApproximateFrom is the number of live entries from which a namespace
+	// is searched with HNSW instead of exactly (IDX-021, IDX-023); 0 means
+	// 5,000, a negative value disables HNSW. Results of HNSW are approximate
+	// (IDX-022).
+	ApproximateFrom int
+	// HNSW holds the graph parameters used when a namespace switches.
+	HNSW HNSWOptions
 }
 
 // Entry is one stored item (IDX-001).
@@ -92,6 +99,10 @@ type namespace struct {
 	pos     map[string]int
 	live    int
 	dirty   bool
+	// graph is the HNSW graph over all positions of the namespace, nil
+	// below ApproximateFrom. Node i is position i (derived data, rebuilt
+	// after loading and compaction).
+	graph *hnsw
 }
 
 // New creates an empty index.
@@ -208,6 +219,7 @@ func (ix *Index) add(n *namespace, id string, v []float32, meta Metadata) {
 	n.deleted = append(n.deleted, false)
 	n.pos[id] = len(n.ids) - 1
 	n.live++
+	ix.afterAppend(n)
 }
 
 // invNorm returns 1/‖v‖, or 0 for a zero vector.
@@ -377,6 +389,7 @@ func (ix *Index) addEntryExact(d, s *namespace, i int, e Entry) {
 	d.deleted = append(d.deleted, false)
 	d.pos[e.ID] = len(d.ids) - 1
 	d.live++
+	ix.afterAppend(d)
 }
 
 // RenameNamespace renames src to dst. dst must not exist (IDX-014).
@@ -458,6 +471,7 @@ func (ix *Index) compact(n *namespace) {
 		c.live++
 	}
 	*n = *c
+	ix.buildGraphIfLarge(n)
 }
 
 // Stats describes a namespace.

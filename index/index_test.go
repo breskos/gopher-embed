@@ -212,7 +212,9 @@ func TestTiesDeterministic(t *testing.T) {
 	for i := range 20000 {
 		es = append(es, Entry{ID: fmt.Sprintf("id-%05d", (i*7919)%20000), Vector: v})
 	}
-	ix := newIndex(t, Options{})
+	// Exact search: ties are broken by ID. HNSW (above 5,000 entries) is
+	// deterministic too, but does not promise this tie order.
+	ix := newIndex(t, Options{ApproximateFrom: -1})
 	if err := ix.Upsert("a", es[:10000]...); err != nil {
 		t.Fatal(err)
 	}
@@ -611,7 +613,8 @@ func BenchmarkSearch(b *testing.B) {
 func TestSearchAllocationsIndependentOfSize(t *testing.T) {
 	r := rand.New(rand.NewPCG(21, 22))
 	perCall := func(size int) float64 {
-		ix := newIndex(t, Options{Dim: 64})
+		// The exact path is measured; HNSW has its own allocation behaviour.
+		ix := newIndex(t, Options{Dim: 64, ApproximateFrom: -1})
 		es := make([]Entry, size)
 		for i := range es {
 			es[i] = Entry{ID: strconv.Itoa(i), Vector: randVec(r, 64)}

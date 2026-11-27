@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -22,7 +23,9 @@ import (
 // name order and their entries in ID order, so equal contents give equal
 // files (IDX-042). Deleted entries are never written.
 
-const indexVersion = 1
+// indexVersion is the format written now: version 2 stores columns and
+// graphs (persist_v2.go). Version 1 files are still read.
+const indexVersion = 2
 
 // DirSuffix is the file name suffix of namespace files in a directory
 // index.
@@ -33,12 +36,15 @@ const DirSuffix = ".gidx"
 const maxIndexFile = 1 << 40
 
 type fileHeader struct {
-	Format     int      `json:"format"`
-	ModelID    string   `json:"model_id"`
-	Dim        int      `json:"dim"`
-	Storage    string   `json:"storage"`
-	KeepFloat  bool     `json:"keep_float,omitempty"`
-	Namespaces []string `json:"namespaces"`
+	Format    int    `json:"format"`
+	ModelID   string `json:"model_id"`
+	Dim       int    `json:"dim"`
+	Storage   string `json:"storage"`
+	KeepFloat bool   `json:"keep_float,omitempty"`
+	// Approximate settings (version 2; absent in older files).
+	ApproximateFrom int         `json:"approximate_from,omitempty"`
+	HNSW            HNSWOptions `json:"hnsw,omitempty"`
+	Namespaces      []string    `json:"namespaces"`
 }
 
 // Save writes the whole index to one file atomically: a crash leaves the
@@ -113,7 +119,8 @@ func namespaceFile(name string) string { return hex.EncodeToString([]byte(name))
 // encode serializes the given namespaces.
 func (ix *Index) encode(names []string) ([]byte, error) {
 	h := fileHeader{Format: indexVersion, ModelID: ix.opts.ModelID, Dim: ix.opts.Dim,
-		Storage: ix.opts.Storage.String(), KeepFloat: ix.opts.KeepFloat, Namespaces: names}
+		Storage: ix.opts.Storage.String(), KeepFloat: ix.opts.KeepFloat, Namespaces: names,
+		ApproximateFrom: ix.opts.ApproximateFrom, HNSW: ix.opts.HNSW}
 	head, err := json.Marshal(h)
 	if err != nil {
 		return nil, err
@@ -121,25 +128,9 @@ func (ix *Index) encode(names []string) ([]byte, error) {
 	var w writer
 	w.u32(uint32(len(head)))
 	w.buf.Write(head)
-	dim := ix.opts.Dim
 	for _, name := range names {
-		n := ix.ns[name]
-		order := n.order()
-		w.u32(uint32(len(order)))
-		for _, i := range order {
-			w.str(n.ids[i])
-			if ix.keepFloat() {
-				for _, x := range n.vecs[i*dim : (i+1)*dim] {
-					w.u32(math.Float32bits(x))
-				}
-			}
-			if ix.opts.Storage == Int8 {
-				for _, x := range n.q[i*dim : (i+1)*dim] {
-					w.buf.WriteByte(byte(x))
-				}
-				w.u32(math.Float32bits(n.scale[i]))
-			}
-			w.meta(n.meta[i])
+		if err := ix.writeNamespaceV2(&w, ix.ns[name]); err != nil {
+			return nil, err
 		}
 	}
 	return w.buf.Bytes(), nil
@@ -182,6 +173,15 @@ func (w *writer) meta(m Metadata) {
 type LoadOptions struct {
 	// ModelID, if set, must equal the model ID in the file (IDX-044, LP-5).
 	ModelID string
+	// Map keeps the vectors in the mapped file instead of copying them to
+	// the heap (IDX-040, ENC-013). Where the operating system does not map
+	// files, or the data is not aligned, the vectors are copied. The
+	// mapping is released when the index is garbage collected; the index
+	// is read-only in those arrays until a change copies them.
+	Map bool
+
+	// mapped is set internally for payloads that live in a mapping.
+	mapped bool
 }
 
 // Load reads an index written by Save. Format, version, checksum and model
@@ -225,16 +225,32 @@ func LoadDir(dir string, opts LoadOptions) (*Index, error) {
 }
 
 func decodeFile(path string, opts LoadOptions, into *Index) (*Index, error) {
-	hdr, payload, err := fileformat.DecodeFile(path, fileformat.KindIndex)
+	var hdr fileformat.Header
+	var payload []byte
+	var unmap func() error
+	var err error
+	if opts.Map {
+		hdr, payload, unmap, err = fileformat.MapFile(path, fileformat.KindIndex)
+	} else {
+		hdr, payload, err = fileformat.DecodeFile(path, fileformat.KindIndex)
+	}
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}
 		return nil, fmt.Errorf("%s: %w: %v", path, ErrCorruptFile, err)
 	}
+	opts.mapped = unmap != nil
 	ix, err := decodePayload(hdr, payload, opts, into)
 	if err != nil {
+		if unmap != nil {
+			unmap()
+		}
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if unmap != nil {
+		// The views into the mapping are only reachable through ix.
+		runtime.AddCleanup(ix, func(release func() error) { release() }, unmap)
 	}
 	return ix, nil
 }
@@ -252,8 +268,8 @@ func decode(r io.Reader, opts LoadOptions, into *Index) (*Index, error) {
 // namespaces are added to into, which must have the same options.
 func decodePayload(hdr fileformat.Header, payload []byte, opts LoadOptions, into *Index) (*Index, error) {
 	var err error
-	if hdr.Version != indexVersion {
-		return nil, fmt.Errorf("%w: format version %d (supported: %d)", ErrCorruptFile, hdr.Version, indexVersion)
+	if hdr.Version != 1 && hdr.Version != indexVersion {
+		return nil, fmt.Errorf("%w: format version %d (supported: 1 and %d)", ErrCorruptFile, hdr.Version, indexVersion)
 	}
 	rd := &reader{b: payload}
 	headLen := int(rd.u32())
@@ -267,13 +283,14 @@ func decodePayload(hdr fileformat.Header, payload []byte, opts LoadOptions, into
 	if err := dec.Decode(&h); err != nil {
 		return nil, fmt.Errorf("%w: header: %v", ErrCorruptFile, err)
 	}
-	if h.Format != indexVersion {
+	if uint32(h.Format) != hdr.Version {
 		return nil, fmt.Errorf("%w: header format %d", ErrCorruptFile, h.Format)
 	}
 	if opts.ModelID != "" && opts.ModelID != h.ModelID {
 		return nil, fmt.Errorf("%w: file has %q, expected %q", ErrModelMismatch, h.ModelID, opts.ModelID)
 	}
-	o := Options{ModelID: h.ModelID, Dim: h.Dim, KeepFloat: h.KeepFloat}
+	o := Options{ModelID: h.ModelID, Dim: h.Dim, KeepFloat: h.KeepFloat,
+		ApproximateFrom: h.ApproximateFrom, HNSW: h.HNSW}
 	switch h.Storage {
 	case "float32":
 	case "int8":
@@ -288,6 +305,9 @@ func decodePayload(hdr fileformat.Header, payload []byte, opts LoadOptions, into
 		}
 	} else if ix.opts.ModelID != o.ModelID || ix.opts.Dim != o.Dim || ix.opts.Storage != o.Storage || ix.opts.KeepFloat != o.KeepFloat {
 		return nil, fmt.Errorf("%w: namespace files of different models or settings", ErrModelMismatch)
+	}
+	if hdr.Version == 2 {
+		return ix, decodeNamespacesV2(rd, h.Namespaces, ix, opts)
 	}
 	dim := ix.opts.Dim
 	vbuf := make([]float32, dim)

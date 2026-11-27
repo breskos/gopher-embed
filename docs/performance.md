@@ -134,6 +134,20 @@ with first and last name as variants, places), a sentence of 30 words.
 | `Group`, Average linkage, 200 vectors × 384 | 29 ms | 1,014 |
 | `Summarize`, 200 items × 384, 5 items, MMR | 41 ms | 539 |
 
+## Approximate search (v0.9)
+
+`HNSW_LARGE=1 go test -run TargetSize -v ./index/`, Apple M1, 100,000 × 384
+clustered vectors, fresh queries, ef 64 (ADR-010).
+
+| | result | target |
+|---|---|---|
+| build | 3.1 min | — |
+| recall@10 | 1.000 | ≥ 0.95 |
+| search per query | 3.7 ms | < 1 ms, not met |
+
+Uniformly random vectors in 384 dimensions give recall@10 = 0.089 at the same
+size; see ADR-010.
+
 ## Not measured yet
 
 HNSW search (IDX-050, v0.9).

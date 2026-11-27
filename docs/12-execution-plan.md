@@ -206,6 +206,7 @@ importieren.
 | 016 | Wiederverwendung von Arbeitsspeicher, Memory-Mapping (v0.6.1) |
 | 017 | Namens- und Mustererkennung (v0.7) |
 | 018 | Satzzerlegung, Gruppierung und extraktive Zusammenfassung (v0.8) |
+| 010 | HNSW-Parameter, Graph-Persistenz, Mapping (v0.9) — siehe ADR-010 (Abweichung von IDX-042) |
 
 ---
 
@@ -441,6 +442,16 @@ Ebenfalls parallelisierbar (hängt nur von `vec` ab).
 | 7.7 | Korpus, Fuzz, Benchmark < 10 µs | MAT-031, 032 |
 
 Unabhängig von allen anderen Paketen, kann jederzeit parallel laufen.
+
+**Stand v0.9 (2026-11-27):**
+
+| # | Stand |
+|---|---|
+| 9.1 | erledigt: HNSW (M, EfConstruction, EfSearch, Seed), sequenzieller Aufbau mit PCG-Seed (ADR-010) |
+| 9.2 | erledigt: automatischer Wechsel ab 5.000 Einträgen je Namespace, API unverändert |
+| 9.3 | Recall@10 = 1.000 auf geclusterten 100.000 × 384 (Ziel 0,95 erreicht); Suche 3,7 ms statt < 1 ms — **offen** (IDX-050) |
+| 9.4 | erledigt: Graph wird mit Format v2 gespeichert, Filter und Löschmarken in der Suche; Abweichung von IDX-042 für Namespaces mit Graph (ADR-010) |
+| 9.5 | erledigt: `LoadOptions.Map`, Spalten-Blöcke ausgerichtet, Kopie bei Änderungen |
 
 **Stand v0.8 (2026-11-27):**
 
