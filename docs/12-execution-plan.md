@@ -129,7 +129,7 @@ wichtigsten als Aliase (`var ErrModelMismatch = index.ErrModelMismatch`). Altern
 | D2 | Leistungsziele nach Spike neu festlegen | B4, NFA-010/011 | v0.4 | Messung liegt vor (ADR-008): < 40 ms / < 15 ms / ≥ 80 Sätze/s in purem Go |
 | D3 | ~~Go-Assembler für Kerne~~ | OFE-03, NFA-004 | erledigt | **entschieden [E]: reines Go**; Zielsystem Mac Studio / Mac mini |
 | D4 | ~~Standardmodell~~ | OFE-01 | erledigt | **entschieden [E]: `multilingual-e5-small`** (ADR-009) |
-| D5 | Standard-Indexformat | OFE-05 | v0.5 | beides bauen (IDX-040), Standard: eine Datei pro Namespace im Verzeichnis (passt zu Hunderten Namespaces, API-041; nur geänderte Namespaces neu schreiben) |
+| D5 | ~~Standard-Indexformat~~ | OFE-05 | erledigt | **entschieden [E]: Verzeichnis mit einer Datei pro Namespace**; eine Datei bleibt wählbar |
 | D6 | Matryoshka-Kürzung | OFE-06 | v0.5 | als Option im Modellpaket vorsehen, nicht Standard |
 | D7 | Sprachen für Satzzerlegung/Muster | OFE-08 | v0.7 | Deutsch + Englisch; Sprache als austauschbare Regel-Tabelle |
 | D8 | NLI-Modell / DeBERTa | OFE-04 | v0.10 | später |
@@ -395,7 +395,7 @@ Abnahme: int8-Qualitätsgrenzen erfüllt; Speicher int8-Small < 200 MB; Leistung
 | 5.9 | erledigt: CLI `index`, `search`, `inspect` |
 | 5.10 | erledigt: Suche 10.000 × 384 in 0,38 ms, Laden 100.000 in 196 ms (float32) / 126 ms (int8) |
 
-OFE-05 (Standardformat) ist offen; beide Varianten sind gebaut, die Bibliothek legt keinen Standard fest.
+OFE-05 entschieden [E]: Standard ist das Verzeichnis mit einer Datei pro Namespace (`SaveDir`, CLI `index` ohne Flag); eine Datei (`Save`, CLI `-file`) bleibt wählbar.
 
 Hinweis: v0.5 hängt nur von `vec` und `internal/fileformat` ab und kann **parallel zu v0.2–v0.4**
 entwickelt werden (Testvektoren zufällig mit Seed).

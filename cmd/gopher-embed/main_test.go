@@ -284,7 +284,7 @@ const docsJSONL = `{"namespace":"lea","id":"m1","text":"Lea trinkt Kaffee im Caf
 // API-023, API-026, IDX-043: build, search and inspect an index.
 func TestIndexSearchInspect(t *testing.T) {
 	pkg := filepath.Join(testcorpus.TinyModelDir(), "wordpiece")
-	for _, flags := range [][]string{nil, {"-int8", "-keep-float"}, {"-dir"}} {
+	for _, flags := range [][]string{nil, {"-int8", "-keep-float"}, {"-file"}} {
 		out := filepath.Join(t.TempDir(), "idx")
 		args := append(append([]string{"index"}, flags...), pkg, out)
 		code, stdout, errOut := runCLI(t, docsJSONL, nil, args...)

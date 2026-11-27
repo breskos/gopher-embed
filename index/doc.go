@@ -17,9 +17,9 @@
 // with float32 copies for rescoring (IDX-030). Deleted entries are marked
 // and removed by compaction (IDX-031).
 //
-// Indexes are saved to one file (Save) or to a directory with one file per
-// namespace (SaveDir), atomically, with checksum, deterministically
-// (IDX-040 – IDX-042). Every index carries the model ID of its vectors;
+// Indexes are saved to a directory with one file per namespace (SaveDir,
+// the default for urbs42, OFE-05) or to one file (Save), atomically, with
+// checksum, deterministically (IDX-040 – IDX-042). Every index carries the model ID of its vectors;
 // mixing models is an error (LP-5). Rebuild recreates an index from its
 // source documents and an Encoder such as embed.Model (IDX-043).
 //

@@ -7,8 +7,7 @@ Status: accepted (2026-11-27)
 v0.5 builds the index of `docs/03-index.md`: namespaces, typed metadata,
 filters during the search, float32 or int8 vectors, atomic deterministic
 persistence, and a rebuild from source texts. HNSW follows in v0.9; until
-then every search is exact (IDX-020). OFE-05 (one file per index or one
-file per namespace as the default) is open.
+then every search is exact (IDX-020).
 
 ## Decisions
 
@@ -45,10 +44,10 @@ file per namespace as the default) is open.
   renamed namespaces afterwards. Each file is written atomically; the
   directory as a whole is not (a crash can leave some namespaces new and
   others old, never a broken file).
-- **OFE-05:** both modes are implemented and selectable (IDX-040). The
-  library has no default; callers choose `Save` or `SaveDir`. The proposal
-  for urbs42 is the directory mode, because it writes only changed
-  characters.
+- **OFE-05 (client decision, 2026-11-27):** the default is the directory
+  mode with one file per namespace (one per character in urbs42), because
+  it writes only changed namespaces. The single file stays available
+  (IDX-040): `Save` in the library, `-file` in the CLI.
 - **Rebuild** takes an `iter.Seq[Document]` and an `Encoder` interface
   (`EmbedDocuments`, `ModelID`, `Dim`), implemented by `embed.Model`, so the
   index does not depend on model packages (LP-6).

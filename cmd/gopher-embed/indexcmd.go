@@ -81,7 +81,7 @@ func cmdIndex(ctx context.Context, args []string, e env) error {
 	fs := newFlagSet("index", e, "[flags] <package> <index> < documents.jsonl")
 	int8Flag := fs.Bool("int8", false, "store vectors as int8")
 	keep := fs.Bool("keep-float", false, "with -int8: keep float32 vectors for rescoring")
-	dirMode := fs.Bool("dir", false, "write a directory with one file per namespace")
+	fileMode := fs.Bool("file", false, "write one file instead of a directory with one file per namespace (OFE-05)")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -132,10 +132,10 @@ func cmdIndex(ctx context.Context, args []string, e env) error {
 	if parseErr != nil {
 		return parseErr
 	}
-	if *dirMode {
-		err = ix.SaveDir(fs.Arg(1))
-	} else {
+	if *fileMode {
 		err = ix.Save(fs.Arg(1))
+	} else {
+		err = ix.SaveDir(fs.Arg(1))
 	}
 	if err != nil {
 		return err

@@ -10,8 +10,8 @@ before v1.0.0 minor versions may break the API (NFA-042).
   exact top-k search with deterministic ordering, batch search, float32 or
   int8 storage with optional rescoring, deletion marks and compaction,
   namespace delete/copy/rename (IDX-001 ff., ADR-014).
-- Persistence to one file or a directory with one file per namespace
-  (only changed namespaces are written), atomic, deterministic, checksummed,
+- Persistence to a directory with one file per namespace (default, OFE-05
+  decided; only changed namespaces are written) or to one file, atomic, deterministic, checksummed,
   fuzz-tested; model ID checked on load (LP-5).
 - `index.Rebuild` from documents and an encoder; `embed.Model` gained
   `EmbedDocuments`.
