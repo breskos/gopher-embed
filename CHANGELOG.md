@@ -3,6 +3,21 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
+## Unreleased (v0.8)
+
+- `summarize.Splitter` (SUM-001–003): German and English sentences with byte
+  and rune offsets; abbreviations, initials, ordinal dates, decimals,
+  ellipses and quotations handled; extendable abbreviation list (ADR-018).
+- `summarize.Group` (SUM-010–012): deterministic clustering on cosine
+  similarity with single or average linkage, threshold and group count;
+  `Cluster` with members, centroid, medoid and coherence.
+- `summarize.Summarize` (SUM-020–024): TextRank over the similarity graph,
+  weights, item count and token budget, MMR diversity, original order.
+- `examples/`: k-means, drift detection and classification with gopher-learn
+  on real embeddings, in a module of their own; CI builds them (SUM-013,
+  API-031).
+- Not yet: topic words with TF-IDF (SUM-030, KANN).
+
 ## v0.7 (2026-11-27)
 
 - `match.Gazetteer` (MAT-001 ff.): known names with types and variants,

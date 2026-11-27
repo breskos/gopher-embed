@@ -27,6 +27,10 @@ jobs:
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - name: go.mod has no dependencies
         run: "! grep -q '^require' go.mod"
+      # examples/ is its own module with gopher-learn as dependency (API-030).
+      # Only build and vet it here; running it needs a downloaded model.
+      - name: examples build and vet
+        run: cd examples && go vet ./... && test -z "$(gofmt -l . | tee /dev/stderr)"
 
   test:
     strategy:

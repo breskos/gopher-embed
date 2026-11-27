@@ -205,6 +205,7 @@ importieren.
 | 015 | Tokenizer-Lader und BPE (v0.6.1) |
 | 016 | Wiederverwendung von Arbeitsspeicher, Memory-Mapping (v0.6.1) |
 | 017 | Namens- und Mustererkennung (v0.7) |
+| 018 | Satzzerlegung, Gruppierung und extraktive Zusammenfassung (v0.8) |
 
 ---
 
@@ -440,6 +441,17 @@ Ebenfalls parallelisierbar (hängt nur von `vec` ab).
 | 7.7 | Korpus, Fuzz, Benchmark < 10 µs | MAT-031, 032 |
 
 Unabhängig von allen anderen Paketen, kann jederzeit parallel laufen.
+
+**Stand v0.8 (2026-11-27):**
+
+| # | Stand |
+|---|---|
+| 8.1 | erledigt: `Splitter` für Deutsch und Englisch mit Byte- und Rune-Offsets; Abkürzungen (erweiterbar), Initialen, Ordinalzahlen, Dezimalzahlen, Ellipsen, wörtliche Rede; Zeilenumbruch trennt (ADR-018). Englisch als zweite Sprache, also SUM-003 erfüllt |
+| 8.2 | erledigt: `Group` mit `Single` (Schwellenwert) und `Average` (Abbruch nach Schwelle oder Gruppenanzahl), deterministisch |
+| 8.3 | erledigt: `Cluster` mit Mitgliedern, Zentroid, Medoid und innerer Ähnlichkeit |
+| 8.4 | erledigt: `Summarize` mit TextRank, Gewichten, Anzahl- und Token-Budget, MMR (`Diverse`), Originalreihenfolge |
+| 8.5 | erledigt: `examples/` mit eigenem `go.mod`: `cluster` (k-means), `drift` (ADWIN), `classify` (Klassifikator, `engine.Run`); CI baut und prüft sie |
+| 8.6 | nicht erledigt (KANN): Themenwörter mit TF-IDF |
 
 **Stand v0.7 (2026-11-27):**
 

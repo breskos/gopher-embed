@@ -1,5 +1,7 @@
 # 06 – Sätze, Gruppen, Zusammenfassung (`summarize`)
 
+*Umgesetzt in v0.8 (ADR-018), außer SUM-030 (KANN).*
+
 Werkzeuge, um viele Texte zu ordnen und zu verdichten, ohne ein LLM zu fragen.
 
 ## Satzzerlegung
