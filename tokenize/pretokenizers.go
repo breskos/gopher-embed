@@ -3,7 +3,6 @@ package tokenize
 import (
 	"encoding/json"
 	"fmt"
-	"unicode"
 )
 
 // preTokenizer splits normalized text into pieces that the model tokenizes
@@ -67,9 +66,8 @@ func (s sequencePreTokenizer) preTokenize(splits []*normString) []*normString {
 	return splits
 }
 
-// whitespaceSplit splits on Unicode white space and drops it
-// (WhitespaceSplit). Go's unicode.IsSpace and Rust's char::is_whitespace
-// both follow the White_Space property.
+// whitespaceSplit splits on white space and drops it (WhitespaceSplit).
+// White space is Rust's char::is_whitespace (see isRustWhitespace).
 type whitespaceSplit struct{}
 
 func (whitespaceSplit) preTokenize(splits []*normString) []*normString {
@@ -77,7 +75,7 @@ func (whitespaceSplit) preTokenize(splits []*normString) []*normString {
 	for _, s := range splits {
 		start := -1
 		for i, r := range s.runes {
-			if unicode.IsSpace(r) {
+			if isRustWhitespace(r) {
 				if start >= 0 {
 					out = append(out, s.slice(start, i))
 					start = -1

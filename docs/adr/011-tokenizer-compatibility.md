@@ -40,7 +40,12 @@ behaviors are surprising; this records which ones are reproduced and how.
    kept.
 8. **Count** (TOK-024) counts model tokens without special tokens and
    without truncation.
-9. **Unsupported settings fail.** Regex patterns that Go's `regexp` cannot
+9. **Character classes from tokenizers itself.** Control characters,
+   white space, punctuation, combining marks and lowercase mappings come
+   from tables derived from tokenizers code point by code point
+   (`tokenize/compat_tables.go`), not from Go's `unicode` package, whose
+   Unicode version changes with the Go release (ADR-004).
+10. **Unsupported settings fail.** Regex patterns that Go's `regexp` cannot
    compile, truncation stride or left direction, fixed padding, byte
    fallback, RobertaProcessing with `trim_offsets` and unknown components all
    return `ErrUnsupported` with the name, never a silent approximation

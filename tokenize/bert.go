@@ -3,7 +3,6 @@ package tokenize
 import (
 	"encoding/json"
 	"fmt"
-	"unicode"
 
 	"github.com/breskos/gopher-embed/internal/unicodedata"
 )
@@ -46,7 +45,7 @@ func parseBertNormalizer(raw json.RawMessage) (normalizer, error) {
 
 func (b *bertNormalizer) normalize(n *normString) {
 	if b.cleanText {
-		n.filter(func(r rune) bool { return r != 0 && r != 0xFFFD && !isBertControl(r) })
+		n.filter(func(r rune) bool { return !isBertControl(r) })
 		n.mapRunes(func(r rune) rune {
 			if isBertWhitespace(r) {
 				return ' '
@@ -76,28 +75,6 @@ func (b *bertNormalizer) normalize(n *normString) {
 	if b.lowercase {
 		n.lowercase()
 	}
-}
-
-func isBertWhitespace(r rune) bool {
-	return r == '\t' || r == '\n' || r == '\r' || unicode.IsSpace(r)
-}
-
-// isBertControl is the "is_control" of BertNormalizer: the Unicode "Other"
-// categories, except tab, newline and carriage return.
-func isBertControl(r rune) bool {
-	if r == '\t' || r == '\n' || r == '\r' {
-		return false
-	}
-	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Co, unicode.Cs) || !isAssigned(r)
-}
-
-func isAssigned(r rune) bool {
-	for _, t := range unicode.Categories {
-		if unicode.Is(t, r) {
-			return true
-		}
-	}
-	return false
 }
 
 func isCJK(r rune) bool {
@@ -152,18 +129,24 @@ func (n *normString) mapRunes(f func(rune) rune) {
 	}
 }
 
-// lowercase applies Unicode lowercase mapping. The only unconditional
-// one-to-many mapping (U+0130) is handled like Rust's char::to_lowercase.
+// lowercase applies the Lowercase normalization of tokenizers (Rust's
+// char::to_lowercase, rune by rune, so no context-dependent final sigma).
 func (n *normString) lowercase() {
 	changes := make([]change, 0, len(n.runes))
 	multi := false
 	for _, r := range n.runes {
-		if r == 0x130 {
-			changes = append(changes, change{'i', 0}, change{0x307, 1})
-			multi = true
+		to, ok := toLower(r)
+		if !ok {
+			changes = append(changes, change{r, 0})
 			continue
 		}
-		changes = append(changes, change{unicode.ToLower(r), 0})
+		for i, x := range []rune(to) {
+			d := 0
+			if i > 0 {
+				d, multi = 1, true
+			}
+			changes = append(changes, change{x, d})
+		}
 	}
 	if !multi {
 		for i := range n.runes {
@@ -198,11 +181,6 @@ func (bertPreTokenizer) preTokenize(splits []*normString) []*normString {
 		}
 	}
 	return out
-}
-
-func isBertPunct(r rune) bool {
-	// Rust's is_ascii_punctuation also covers ASCII symbols such as $ + < = > ^ ` | ~.
-	return unicode.IsPunct(r) || (r < 0x80 && unicode.IsSymbol(r))
 }
 
 // --- model --------------------------------------------------------------

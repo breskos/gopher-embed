@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/breskos/gopher-embed/internal/unicodedata"
@@ -112,11 +111,12 @@ type lowercaseNormalizer struct{}
 
 func (lowercaseNormalizer) normalize(n *normString) { n.lowercase() }
 
-// stripAccents removes combining marks (category Mn). It is used after NFD.
+// stripAccents removes combining marks (as tokenizers does, see isMark).
+// It is used after NFD.
 type stripAccents struct{}
 
 func (stripAccents) normalize(n *normString) {
-	n.filter(func(r rune) bool { return !unicode.Is(unicode.Mn, r) })
+	n.filter(func(r rune) bool { return !isMark(r) })
 }
 
 type prependNormalizer []rune
