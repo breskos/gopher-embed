@@ -39,7 +39,7 @@ func TestRun(t *testing.T) {
 		{[]string{"embed"}, 2, "", "Usage: gopher-embed embed"},
 		{[]string{"embed", "-h"}, 2, "", "-role"},
 		{[]string{"manifest", "dir"}, 2, "", "-repo"},
-		{[]string{"fetch"}, 2, "", "Usage: gopher-embed fetch"},
+		{[]string{"fetch", "a/b", "c/d"}, 2, "", "Usage: gopher-embed fetch"},
 		{[]string{"fetch", "not-a-repo"}, 1, "", "invalid repository"},
 		{[]string{"fetch", "-prefix", "noequals", "a/b"}, 2, "", "role=text"},
 		{[]string{"embed", "does-not-exist"}, 1, "", "manifest.json"},
@@ -139,6 +139,43 @@ func TestFetchAndEmbed(t *testing.T) {
 	}
 }
 
+// OFE-01: fetch without arguments downloads the default model at its
+// pinned revision.
+func TestFetchDefaultModel(t *testing.T) {
+	srv := fakeHub(t, embed.DefaultModel.Repo, embed.DefaultModel.Revision)
+	// fakeHub answers revision "main"; the default model must ask for its
+	// pinned revision instead, so serve that too.
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/models/"+embed.DefaultModel.Repo+"/revision/"+embed.DefaultModel.Revision, func(w http.ResponseWriter, r *http.Request) {
+		r.URL.Path = "/api/models/" + embed.DefaultModel.Repo + "/revision/main"
+		srv.Config.Handler.ServeHTTP(w, r)
+	})
+	mux.Handle("/", srv.Config.Handler)
+	pinned := httptest.NewServer(mux)
+	t.Cleanup(pinned.Close)
+	getenv := func(k string) string {
+		if k == "GOPHER_EMBED_HF_ENDPOINT" {
+			return pinned.URL
+		}
+		return ""
+	}
+	dir := filepath.Join(t.TempDir(), "default")
+	code, out, errOut := runCLI(t, "", getenv, "fetch", "-out", dir)
+	if code != 0 {
+		t.Fatalf("fetch: %d %s", code, errOut)
+	}
+	if !strings.Contains(out, embed.DefaultModel.Repo+"@"+embed.DefaultModel.Revision) {
+		t.Errorf("output: %s", out)
+	}
+	m, err := embed.ReadManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Prefixes["query"] != "query: " {
+		t.Errorf("prefixes %v", m.Prefixes)
+	}
+}
+
 func TestFetchErrors(t *testing.T) {
 	srv := fakeHub(t, "acme/model", "0123456789abcdef")
 	getenv := func(k string) string {
@@ -180,5 +217,60 @@ func TestHumanBytes(t *testing.T) {
 		if got := humanBytes(n); got != want {
 			t.Errorf("humanBytes(%d) = %q", n, got)
 		}
+	}
+}
+
+// API-021: quantize writes a working int8 package and reports quality.
+func TestQuantizeCommand(t *testing.T) {
+	src := filepath.Join(testcorpus.TinyModelDir(), "xlmr")
+	dst := filepath.Join(t.TempDir(), "int8")
+	code, out, errOut := runCLI(t, "", nil, "quantize", src, dst)
+	// The tiny model has random weights, so the quality check may fail; the
+	// package must be written and loadable either way.
+	if code != 0 && !strings.Contains(errOut, "quality limits") {
+		t.Fatalf("quantize: %d %s", code, errOut)
+	}
+	for _, want := range []string{"/int8, weights", "mean cosine", "recall@10 loss"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	m, err := embed.Load(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Manifest().Quantization != "int8" || !strings.HasSuffix(m.ModelID(), "/int8") {
+		t.Errorf("manifest %+v", m.Manifest())
+	}
+	if _, err := os.Stat(filepath.Join(dst, "model.safetensors")); err == nil {
+		t.Error("float weights copied")
+	}
+	if code, _, errOut := runCLI(t, "", nil, "quantize", dst, filepath.Join(t.TempDir(), "x")); code != 1 || !strings.Contains(errOut, "already int8") {
+		t.Errorf("quantizing int8 again: %d %s", code, errOut)
+	}
+	if code, _, errOut := runCLI(t, "", nil, "quantize", src, dst); code != 1 || !strings.Contains(errOut, "-force") {
+		t.Errorf("existing target: %d %s", code, errOut)
+	}
+	if code, _, _ := runCLI(t, "", nil, "quantize", src); code != 2 {
+		t.Errorf("missing argument: %d", code)
+	}
+}
+
+// API-024
+func TestBenchCommand(t *testing.T) {
+	code, out, errOut := runCLI(t, "", nil, "bench", "-n", "3", "-batch", "4", filepath.Join(testcorpus.TinyModelDir(), "wordpiece"))
+	if code != 0 {
+		t.Fatalf("bench: %d %s", code, errOut)
+	}
+	for _, want := range []string{"model ", "load ", "memory ", "tokenize ", "sentence ", "throughput "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if code, _, _ := runCLI(t, "", nil, "bench"); code != 2 {
+		t.Errorf("missing argument: %d", code)
+	}
+	if code, _, _ := runCLI(t, "", nil, "bench", t.TempDir()); code != 1 {
+		t.Errorf("no package: %d", code)
 	}
 }

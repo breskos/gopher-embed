@@ -1,6 +1,6 @@
 # ADR-008: Kernel strategy – results of the v0.1 spike
 
-Status: accepted (2026-11-26); the decision on assembly (OFE-03) is open
+Status: accepted (2026-11-26); OFE-03 decided 2026-11-27: pure Go
 
 ## Context
 
@@ -52,7 +52,9 @@ Plus attention, LayerNorm and GELU, estimated at 10–20 % more.
 ## Decision
 
 - Pure Go 4×4 tiles are the baseline kernel (`internal/kernels`).
+- **No assembly (client decision, 2026-11-27).** The target system is a Mac
+  Studio or Mac mini with many Apple Silicon cores, so v0.4 optimizes
+  multi-core throughput in pure Go instead of single-core latency.
 - Proposed targets for v0.4 in pure Go: < 40 ms for a 16-token sentence on
   one core, < 15 ms with all cores; ≥ 80 short sentences/s throughput.
-  The client decides whether to keep these or to allow assembly for the
-  original targets (D2, D3 in docs/12-execution-plan.md).
+  They are measured and fixed at the end of v0.4 (D2).

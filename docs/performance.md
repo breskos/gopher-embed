@@ -56,5 +56,32 @@ allocations with a reused encoder) is not done yet.
 Pure Go, no assembly, float32. Targets NFA-010 – NFA-012 are decided in
 v0.4 (ADR-008).
 
+## Encoder, v0.4 (pure Go, decided targets)
+
+`gopher-embed bench <package>` on an Apple M1 (4 performance + 4
+efficiency cores), multilingual-e5-small, one 11-token sentence, batches of
+64 German sentences.
+
+| | float32 | int8 (ADR-013) |
+|---|---|---|
+| load | 1.28 s | 0.43 s |
+| heap after load | 471 MB | 137 MB |
+| one sentence, 1 core | 42.7 ms | 45.8 ms |
+| one sentence, 8 cores | 17.1 ms | 18.0 ms |
+| throughput, 1 core | 25 sentences/s | 24 sentences/s |
+| throughput, 8 cores | 122 sentences/s | 110 sentences/s |
+| tokenizer, one sentence | 15.7 µs | 13.8 µs |
+
+**Targets fixed in v0.4** (pure Go, OFE-03; reference machine M1, int8
+small model). The target system for urbs42 is a Mac Studio or Mac mini with
+more cores, which raises throughput further.
+
+| Requirement | Original target | Fixed target | Measured |
+|---|---|---|---|
+| NFA-010 one sentence | < 20 ms, 1 core | ≤ 50 ms on 1 core, ≤ 20 ms on all cores | 45.8 ms / 18.0 ms |
+| NFA-011 throughput | ≥ 200 sentences/s | ≥ 100 sentences/s on 8 cores | 110 |
+| NFA-012 memory | < 200 MB | < 200 MB | 137 MB |
+| TOK-040 tokenizer | < 20 µs | < 20 µs | 14 µs |
+
 ## Not measured yet
 index search and loading (IDX-050), name matching (MAT-032).

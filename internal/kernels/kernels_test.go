@@ -170,3 +170,71 @@ func BenchmarkDotInt8(b *testing.B) {
 	}
 	_ = sink
 }
+
+func randInt8(r *rand.Rand, n int) []int8 {
+	v := make([]int8, n)
+	for i := range v {
+		v[i] = int8(r.IntN(255) - 127)
+	}
+	return v
+}
+
+func TestParallelRows(t *testing.T) {
+	seen := make([]int32, 1000)
+	ParallelRows(len(seen), 8, func(i0, i1 int) {
+		for i := i0; i < i1; i++ {
+			seen[i]++
+		}
+	})
+	for i, v := range seen {
+		if v != 1 {
+			t.Fatalf("row %d visited %d times", i, v)
+		}
+	}
+}
+
+func TestMatMulF32I8TransB(t *testing.T) {
+	r := rand.New(rand.NewPCG(15, 16))
+	for _, s := range [][3]int{{0, 3, 4}, {1, 1, 1}, {5, 7, 3}, {13, 1536, 384}, {64, 130, 96}, {7, 65, 33}, {70, 200, 64}} {
+		m, n, k := s[0], s[1], s[2]
+		a, b, sc := randVec(r, m*k), randInt8(r, n*k), randVec(r, n)
+		want := make([]float32, m*n)
+		MatMulF32I8Naive(want, a, b, sc, m, n, k)
+		for _, w := range []int{1, 3, 8} {
+			got := make([]float32, m*n)
+			MatMulF32I8TransB(got, a, b, sc, m, n, k, w)
+			for i := range got {
+				if got[i] != want[i] {
+					t.Fatalf("m=%d n=%d k=%d workers=%d: c[%d] = %v, want %v (bit-identical)", m, n, k, w, i, got[i], want[i])
+				}
+			}
+		}
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("no panic for short scale")
+		}
+	}()
+	MatMulF32I8TransB(make([]float32, 4), make([]float32, 4), make([]int8, 4), nil, 2, 2, 2, 1)
+}
+
+func BenchmarkMatMulF32I8(b *testing.B) {
+	r := rand.New(rand.NewPCG(17, 18))
+	for _, s := range benchShapes {
+		for _, w := range []int{1, 0} {
+			name := s.name + "/1core"
+			if w == 0 {
+				name = s.name + "/all"
+			}
+			b.Run(name, func(b *testing.B) {
+				x, y, sc := randVec(r, s.m*s.k), randInt8(r, s.n*s.k), randVec(r, s.n)
+				c := make([]float32, s.m*s.n)
+				flops := 2 * float64(s.m) * float64(s.n) * float64(s.k)
+				for b.Loop() {
+					MatMulF32I8TransB(c, x, y, sc, s.m, s.n, s.k, w)
+				}
+				b.ReportMetric(flops*float64(b.N)/b.Elapsed().Seconds()/1e9, "GFLOP/s")
+			})
+		}
+	}
+}

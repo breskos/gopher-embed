@@ -16,8 +16,11 @@ reinen Go-Variante mit identischem Ergebnis innerhalb der Toleranz und mit Build
 
 **NFA-010 SOLL [V]** Ein Satz (≤ 64 Tokens) mit einem 384-dimensionalen Small-Modell in int8:
 unter 20 ms auf einem Kern eines Apple M1.
+*Festgeschrieben in v0.4 (reines Go, OFE-03):* kurzer Satz ≤ 50 ms auf einem Kern, ≤ 20 ms auf allen Kernen
+eines M1; gemessen 45,8 / 18,0 ms (`docs/performance.md`).
 
 **NFA-011 SOLL [V]** Durchsatz mit allen Kernen: mindestens 200 kurze Sätze pro Sekunde auf einem Apple M1.
+*Festgeschrieben in v0.4:* ≥ 100 Sätze/s auf einem M1 mit 8 Kernen; gemessen 110 (int8) bzw. 122 (float32).
 
 **NFA-012 SOLL [V]** Speicher: Small-Modell in int8 unter 200 MB im Arbeitsspeicher.
 

@@ -27,6 +27,14 @@ var (
 	ErrUnknownRole = errors.New("embed: unknown role")
 )
 
+// DefaultModel is the default model of gopher-embed (OFE-01, ADR-009):
+// multilingual-e5-small at a pinned revision. `gopher-embed fetch` without
+// arguments downloads it.
+var DefaultModel = Source{
+	Repo:     "intfloat/multilingual-e5-small",
+	Revision: "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+}
+
 // Role says whether a text is embedded as a search query or as a document
 // (ENC-030). The model package decides which prefix each role gets, so
 // callers never handle prefixes themselves.
@@ -131,6 +139,8 @@ func Load(dir string, opts ...Option) (*Model, error) {
 		return nil, fmt.Errorf("%w: pooling %q, model uses %q", ErrModelMismatch, man.Pooling, enc.Pooling())
 	case man.Normalize != enc.Normalized():
 		return nil, fmt.Errorf("%w: normalize %v, model %v", ErrModelMismatch, man.Normalize, enc.Normalized())
+	case man.Quantization != enc.Quantization():
+		return nil, fmt.Errorf("%w: quantization %q, model is %q", ErrModelMismatch, man.Quantization, enc.Quantization())
 	case man.Architecture != enc.Config().Architecture.String():
 		return nil, fmt.Errorf("%w: architecture %q, model is %q", ErrModelMismatch, man.Architecture, enc.Config().Architecture)
 	}

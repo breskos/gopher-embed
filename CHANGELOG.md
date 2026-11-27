@@ -3,7 +3,21 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.3)
+## Unreleased (v0.4)
+
+- int8 models: weights and the word embedding table stored as int8 with
+  per-channel scales, arithmetic in float32 (ADR-013). e5-small: 471 MB →
+  137 MB, quality within ENC-042 (mean cosine 0.99987).
+- `model.gemb` format for quantized models (ENC-012), loaded automatically.
+- `gopher-embed quantize` with a quality report, `gopher-embed bench`.
+- Faster on many cores: matrix products split by rows and columns,
+  row-wise steps parallel. Batch throughput 58 → 122 sentences/s on an M1.
+- `tokenize.Encoding.Len` has a value receiver.
+- OFE-03 decided: pure Go. Performance targets fixed (docs/performance.md).
+- OFE-01 decided: default model `intfloat/multilingual-e5-small`
+  (`embed.DefaultModel`); `gopher-embed fetch` without arguments loads it.
+
+## v0.3
 
 - `encoder`: BERT and XLM-RoBERTa forward pass in pure Go; safetensors F32,
   F16, BF16; mean/CLS/max/mean-sqrt-len pooling and normalization from the

@@ -22,7 +22,7 @@ func CreateManifest(dir string, src Source, prefixes map[string]string, license 
 	}
 	m := Manifest{
 		Format:       ManifestFormat,
-		ID:           ModelID(src.Repo, src.Revision, "float32"),
+		ID:           ModelID(src.Repo, src.Revision, enc.Quantization()),
 		Source:       src,
 		Architecture: enc.Config().Architecture.String(),
 		Dimension:    enc.Dim(),
@@ -30,7 +30,7 @@ func CreateManifest(dir string, src Source, prefixes map[string]string, license 
 		Pooling:      enc.Pooling().String(),
 		Normalize:    enc.Normalized(),
 		Prefixes:     prefixes,
-		Quantization: "float32",
+		Quantization: enc.Quantization(),
 		License:      license,
 		Files:        map[string]string{},
 	}

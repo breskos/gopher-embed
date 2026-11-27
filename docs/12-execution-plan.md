@@ -127,8 +127,8 @@ wichtigsten als Aliase (`var ErrModelMismatch = index.ErrModelMismatch`). Altern
 |---|---|---|---|---|
 | D1 | ~~Neuer Name für `select`~~ | B1 | erledigt | **entschieden: `pick`** (ADR-001) |
 | D2 | Leistungsziele nach Spike neu festlegen | B4, NFA-010/011 | v0.4 | Messung liegt vor (ADR-008): < 40 ms / < 15 ms / ≥ 80 Sätze/s in purem Go |
-| D3 | Go-Assembler für Kerne | OFE-03, NFA-004 | v0.4 | erlauben, hinter reiner Go-Variante und Build-Tag `purego` |
-| D4 | Standardmodell | OFE-01 | v0.4 | nach ENC-053-Vergleich; Kandidat `multilingual-e5-small` |
+| D3 | ~~Go-Assembler für Kerne~~ | OFE-03, NFA-004 | erledigt | **entschieden [E]: reines Go**; Zielsystem Mac Studio / Mac mini |
+| D4 | ~~Standardmodell~~ | OFE-01 | erledigt | **entschieden [E]: `multilingual-e5-small`** (ADR-009) |
 | D5 | Standard-Indexformat | OFE-05 | v0.5 | beides bauen (IDX-040), Standard: eine Datei pro Namespace im Verzeichnis (passt zu Hunderten Namespaces, API-041; nur geänderte Namespaces neu schreiben) |
 | D6 | Matryoshka-Kürzung | OFE-06 | v0.5 | als Option im Modellpaket vorsehen, nicht Standard |
 | D7 | Sprachen für Satzzerlegung/Muster | OFE-08 | v0.7 | Deutsch + Englisch; Sprache als austauschbare Regel-Tabelle |
@@ -200,6 +200,7 @@ importieren.
 | 010 | HNSW-Parameter und Reproduzierbarkeit |
 | 011 | Kompatibilitätsentscheidungen des Tokenizers (v0.2) |
 | 012 | Vorwärtsrechnung ohne Padding, Textvorbereitung wie sentence-transformers (v0.3) |
+| 013 | int8 nur für Gewichte (v0.4) |
 
 ---
 
@@ -340,13 +341,28 @@ Stapel: 24 Sätze/s auf einem Kern, 58 Sätze/s auf allen. Optimierung folgt in 
 | 4.2 | int8-Embedding-Tabelle | ENC-041 |
 | 4.3 | Binärformat für quantisierte Modelle (über `internal/fileformat`) | ENC-012 |
 | 4.4 | CLI `quantize` mit Qualitätsbericht (Mittel ≥ 0,99, Minimum ≥ 0,97, Recall@10 Δ ≤ 2 pp) | ENC-042, 043, API-021 |
-| 4.5 | Kernel-Optimierung; bei D3 = ja: arm64/amd64-Assembler hinter `purego`-Build-Tag, Gleichheitstest gegen Go-Variante | ENC-025, NFA-004 |
+| 4.5 | Kernel-Optimierung in reinem Go (D3 entschieden): Parallelisierung über Zeilen und Spalten, Durchsatz auf vielen Kernen (Mac Studio / Mac mini) | ENC-025 |
 | 4.6 | Allokationsfreie Wiederverwendung (Arbeitspuffer-Pool pro Encoder) | NFA-013 |
 | 4.7 | CLI `bench`; Leistungsziele messen und in `docs/performance.md` + NFA festschreiben | API-024, NFA-010–012 |
 | 4.8 | Modellvergleich auf ENC-053, Entscheidung D4 (ADR-009) | OFE-01 |
 | 4.9 | SOLL: Memory-Mapping (`syscall.Mmap` unter Unix, Rückfall auf Lesen; Windows/386 Rückfall) | ENC-013 |
 
 Abnahme: int8-Qualitätsgrenzen erfüllt; Speicher int8-Small < 200 MB; Leistungswerte festgeschrieben.
+
+**Stand v0.4 (2026-11-27):**
+
+| # | Stand |
+|---|---|
+| 4.1 | erledigt, als Gewichtsquantisierung (ADR-013, ENC-040 angepasst) |
+| 4.2 | erledigt: Embedding-Tabelle int8 mit Skala pro Token |
+| 4.3 | erledigt: `model.gemb` (ADR-007/013), deterministisch, Prüfsumme |
+| 4.4 | erledigt: `gopher-embed quantize` mit Bericht; e5 mittlerer Kosinus 0,99987, min. 0,99906, Recall@10-Verlust 1,3 pp |
+| 4.5 | erledigt in reinem Go (D3): Aufteilung nach Zeilen und Spalten, zeilenweise Schritte parallel; Durchsatz 58 → 122 Sätze/s |
+| 4.6 | offen: allokationsfreie Wiederverwendung (NFA-013) |
+| 4.7 | erledigt: `gopher-embed bench`, Ziele festgeschrieben (`docs/performance.md`) |
+| 4.8 | erledigt: Standardmodell `multilingual-e5-small` (OFE-01 [E], ADR-009), `gopher-embed fetch` ohne Argument lädt es |
+| 4.9 | offen (SOLL): Memory-Mapping |
+
 
 ### v0.5 – Index
 

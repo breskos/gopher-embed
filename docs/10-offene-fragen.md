@@ -4,9 +4,9 @@ Diese Punkte sind nicht entschieden. Nicht stillschweigend festlegen: nachfragen
 
 | ID | Frage | Optionen / Stand |
 |---|---|---|
-| OFE-01 | Standardmodell | `multilingual-e5-small` / `paraphrase-multilingual-MiniLM-L12-v2` / `bge-m3`; Entscheidung nach Vergleich auf deutschen Testsätzen (ENC-053) |
+| OFE-01 | Standardmodell | **Entschieden [E] 2026-11-27: `intfloat/multilingual-e5-small`** (Rollen query/passage, 512 Tokens, MIT-Lizenz, kommerziell nutzbar; ADR-009) |
 | OFE-02 | Name des Repositorys | Arbeitsname `gopher-embed` |
-| OFE-03 | Go-Assembler für Kerne | erlaubt hinter reiner Go-Variante (NFA-004) oder strikt nur Go |
+| OFE-03 | Go-Assembler für Kerne | **Entschieden [E] 2026-11-27: reines Go, kein Assembler.** Zielsystem ist ein Mac Studio oder Mac mini (Apple Silicon, viele Kerne); der Geschwindigkeitsgewinn rechtfertigt den Wartungsaufwand nicht (ADR-008). |
 | OFE-04 | NLI-Modell | Mehrsprachiges Modell mit XLM-R-Architektur finden oder DeBERTa-v3 zusätzlich unterstützen |
 | OFE-05 | Indexformat | eine Datei pro Index oder ein Verzeichnis mit einer Datei pro Namespace als Standard |
 | OFE-06 | Embedding-Dimension kürzen | Matryoshka-Kürzung für Modelle, die es unterstützen (kleinerer Index) |

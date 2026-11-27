@@ -57,11 +57,18 @@ func (m *Model) forward(ctx context.Context, inputs []Input, collect bool) (*sta
 				return nil, fmt.Errorf("%w: input %d token %d has type id %d", ErrInput, i, t, typ)
 			}
 			row := x[(offsets[i]+t)*H : (offsets[i]+t+1)*H]
-			we := m.w.word[id*H : (id+1)*H]
 			te := m.w.tokenType[typ*H : (typ+1)*H]
 			pe := m.w.position[pos[t]*H : (pos[t]+1)*H]
-			for k := range row {
-				row[k] = (we[k] + te[k]) + pe[k]
+			if m.w.wordQ != nil {
+				wq, s := m.w.wordQ[id*H:(id+1)*H], m.w.wordScale[id]
+				for k := range row {
+					row[k] = (float32(wq[k])*s + te[k]) + pe[k]
+				}
+			} else {
+				we := m.w.word[id*H : (id+1)*H]
+				for k := range row {
+					row[k] = (we[k] + te[k]) + pe[k]
+				}
 			}
 		}
 	}
@@ -80,17 +87,17 @@ func (m *Model) forward(ctx context.Context, inputs []Input, collect bool) (*sta
 			return nil, err
 		}
 		l := &m.w.layers[li]
-		linear(qkv, x, l.qkvW, l.qkvB, n, 3*H, H, workers)
+		l.qkv.apply(qkv, x, n, workers)
 		m.attention(ctxBuf, qkv, inputs, offsets, workers)
-		linear(tmp, ctxBuf, l.outW, l.outB, n, H, H, workers)
-		addInPlace(tmp, x)
-		layerNorm(x, tmp, l.ln1G, l.ln1B, H, c.LayerNormEps)
+		l.attnOut.apply(tmp, ctxBuf, n, workers)
+		residualNorm(x, tmp, l.ln1G, l.ln1B, H, c.LayerNormEps, workers)
 
-		linear(up, x, l.upW, l.upB, n, I, H, workers)
-		activate(up, c.Activation)
-		linear(tmp, up, l.downW, l.downB, n, H, I, workers)
-		addInPlace(tmp, x)
-		layerNorm(x, tmp, l.ln2G, l.ln2B, H, c.LayerNormEps)
+		l.up.apply(up, x, n, workers)
+		kernels.ParallelRows(n, rowWorkers(n, workers), func(i0, i1 int) {
+			activate(up[i0*I:i1*I], c.Activation)
+		})
+		l.down.apply(tmp, up, n, workers)
+		residualNorm(x, tmp, l.ln2G, l.ln2B, H, c.LayerNormEps, workers)
 		if collect {
 			st.all = append(st.all, clone(x))
 		}
@@ -123,15 +130,40 @@ func (m *Model) positionIDs(ids []int) []int {
 	return pos
 }
 
-// linear computes y = x·wᵀ + b for n rows.
-func linear(y, x, w, b []float32, n, out, in, workers int) {
-	kernels.MatMulTransB(y, x, w, n, out, in, workers)
-	for r := range n {
-		row := y[r*out : (r+1)*out]
-		for k := range row {
-			row[k] += b[k]
-		}
+// apply computes y = x·wᵀ + b for n rows.
+func (l *linear) apply(y, x []float32, n, workers int) {
+	if l.q != nil {
+		kernels.MatMulF32I8TransB(y, x, l.q, l.scale, n, l.out, l.in, workers)
+	} else {
+		kernels.MatMulTransB(y, x, l.w, n, l.out, l.in, workers)
 	}
+	kernels.ParallelRows(n, rowWorkers(n, workers), func(i0, i1 int) {
+		for r := i0; r < i1; r++ {
+			row := y[r*l.out : (r+1)*l.out]
+			for k := range row {
+				row[k] += l.b[k]
+			}
+		}
+	})
+}
+
+// rowWorkers uses one goroutine for few rows, where starting goroutines
+// costs more than it saves.
+func rowWorkers(n, workers int) int {
+	if n < 64 {
+		return 1
+	}
+	return workers
+}
+
+// residualNorm computes x = LayerNorm(sub + x) row by row, in parallel.
+func residualNorm(x, sub, g, b []float32, h int, eps float64, workers int) {
+	n := len(x) / h
+	kernels.ParallelRows(n, rowWorkers(n, workers), func(i0, i1 int) {
+		s, d := sub[i0*h:i1*h], x[i0*h:i1*h]
+		addInPlace(s, d)
+		layerNorm(d, s, g, b, h, eps)
+	})
 }
 
 func addInPlace(dst, src []float32) {

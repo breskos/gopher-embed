@@ -23,13 +23,16 @@ Usage:
   gopher-embed <command> [flags] [arguments]
 
 Commands:
-  fetch <repo>        download a model from Hugging Face into a model package
+  fetch [<repo>]      download a model from Hugging Face into a model package
+                      (default: intfloat/multilingual-e5-small)
   manifest <dir>      write manifest.json for model files that are already local
   embed <package>     read texts (one per line) from stdin, write JSON lines
+  quantize <pkg> <dst> write an int8 copy of a package and report its quality
+  bench <package>     measure load time, memory, latency and throughput
   version             print the version
 
 Run "gopher-embed <command> -h" for the flags of a command.
-Planned (docs/11-roadmap.md): quantize, bench, search, inspect, verify.
+Planned (docs/11-roadmap.md): search, inspect, verify.
 `
 
 type env struct {
@@ -63,6 +66,10 @@ func run(ctx context.Context, args []string, e env) int {
 		err = cmdManifest(args[1:], e)
 	case "embed":
 		err = cmdEmbed(ctx, args[1:], e)
+	case "bench":
+		err = cmdBench(ctx, args[1:], e)
+	case "quantize":
+		err = cmdQuantize(ctx, args[1:], e)
 	default:
 		fmt.Fprintf(e.stderr, "gopher-embed: unknown command %q\n\n%s", args[0], usage)
 		return 2
