@@ -14,6 +14,8 @@ before v1.0.0 minor versions may break the API (NFA-042).
   row-wise steps parallel. Batch throughput 58 → 122 sentences/s on an M1.
 - `tokenize.Encoding.Len` has a value receiver.
 - OFE-03 decided: pure Go. Performance targets fixed (docs/performance.md).
+- OFE-01 decided: default model `intfloat/multilingual-e5-small`
+  (`embed.DefaultModel`); `gopher-embed fetch` without arguments loads it.
 
 ## v0.3
 

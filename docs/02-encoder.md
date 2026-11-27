@@ -104,7 +104,7 @@ Rangfolge (ähnlich/unähnlich) als Plausibilitätsprüfung jedes Modells.
 **ENC-060 MUSS [V]** Mindestens eines der folgenden Modelle wird vollständig unterstützt und getestet:
 `intfloat/multilingual-e5-small` (XLM-R, 384 Dimensionen) oder
 `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (XLM-R, 384 Dimensionen).
-Welches Standard wird, ist offen (OFE-01).
+Standardmodell ist `multilingual-e5-small` (OFE-01 entschieden [E], ADR-009).
 
 **ENC-061 SOLL [V]** `BAAI/bge-m3` (XLM-R large, 1024 Dimensionen) als größere, genauere Option.
 

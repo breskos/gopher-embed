@@ -27,6 +27,14 @@ var (
 	ErrUnknownRole = errors.New("embed: unknown role")
 )
 
+// DefaultModel is the default model of gopher-embed (OFE-01, ADR-009):
+// multilingual-e5-small at a pinned revision. `gopher-embed fetch` without
+// arguments downloads it.
+var DefaultModel = Source{
+	Repo:     "intfloat/multilingual-e5-small",
+	Revision: "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+}
+
 // Role says whether a text is embedded as a search query or as a document
 // (ENC-030). The model package decides which prefix each role gets, so
 // callers never handle prefixes themselves.

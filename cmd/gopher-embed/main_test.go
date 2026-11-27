@@ -39,7 +39,7 @@ func TestRun(t *testing.T) {
 		{[]string{"embed"}, 2, "", "Usage: gopher-embed embed"},
 		{[]string{"embed", "-h"}, 2, "", "-role"},
 		{[]string{"manifest", "dir"}, 2, "", "-repo"},
-		{[]string{"fetch"}, 2, "", "Usage: gopher-embed fetch"},
+		{[]string{"fetch", "a/b", "c/d"}, 2, "", "Usage: gopher-embed fetch"},
 		{[]string{"fetch", "not-a-repo"}, 1, "", "invalid repository"},
 		{[]string{"fetch", "-prefix", "noequals", "a/b"}, 2, "", "role=text"},
 		{[]string{"embed", "does-not-exist"}, 1, "", "manifest.json"},
@@ -136,6 +136,43 @@ func TestFetchAndEmbed(t *testing.T) {
 	}
 	if code, _, errOut := runCLI(t, "x\n", nil, "embed", "-role", "nope", dir); code != 1 || !strings.Contains(errOut, "unknown role") {
 		t.Errorf("unknown role: %d %s", code, errOut)
+	}
+}
+
+// OFE-01: fetch without arguments downloads the default model at its
+// pinned revision.
+func TestFetchDefaultModel(t *testing.T) {
+	srv := fakeHub(t, embed.DefaultModel.Repo, embed.DefaultModel.Revision)
+	// fakeHub answers revision "main"; the default model must ask for its
+	// pinned revision instead, so serve that too.
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/models/"+embed.DefaultModel.Repo+"/revision/"+embed.DefaultModel.Revision, func(w http.ResponseWriter, r *http.Request) {
+		r.URL.Path = "/api/models/" + embed.DefaultModel.Repo + "/revision/main"
+		srv.Config.Handler.ServeHTTP(w, r)
+	})
+	mux.Handle("/", srv.Config.Handler)
+	pinned := httptest.NewServer(mux)
+	t.Cleanup(pinned.Close)
+	getenv := func(k string) string {
+		if k == "GOPHER_EMBED_HF_ENDPOINT" {
+			return pinned.URL
+		}
+		return ""
+	}
+	dir := filepath.Join(t.TempDir(), "default")
+	code, out, errOut := runCLI(t, "", getenv, "fetch", "-out", dir)
+	if code != 0 {
+		t.Fatalf("fetch: %d %s", code, errOut)
+	}
+	if !strings.Contains(out, embed.DefaultModel.Repo+"@"+embed.DefaultModel.Revision) {
+		t.Errorf("output: %s", out)
+	}
+	m, err := embed.ReadManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Prefixes["query"] != "query: " {
+		t.Errorf("prefixes %v", m.Prefixes)
 	}
 }
 

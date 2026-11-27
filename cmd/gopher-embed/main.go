@@ -23,7 +23,8 @@ Usage:
   gopher-embed <command> [flags] [arguments]
 
 Commands:
-  fetch <repo>        download a model from Hugging Face into a model package
+  fetch [<repo>]      download a model from Hugging Face into a model package
+                      (default: intfloat/multilingual-e5-small)
   manifest <dir>      write manifest.json for model files that are already local
   embed <package>     read texts (one per line) from stdin, write JSON lines
   quantize <pkg> <dst> write an int8 copy of a package and report its quality

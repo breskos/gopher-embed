@@ -128,7 +128,7 @@ wichtigsten als Aliase (`var ErrModelMismatch = index.ErrModelMismatch`). Altern
 | D1 | ~~Neuer Name für `select`~~ | B1 | erledigt | **entschieden: `pick`** (ADR-001) |
 | D2 | Leistungsziele nach Spike neu festlegen | B4, NFA-010/011 | v0.4 | Messung liegt vor (ADR-008): < 40 ms / < 15 ms / ≥ 80 Sätze/s in purem Go |
 | D3 | ~~Go-Assembler für Kerne~~ | OFE-03, NFA-004 | erledigt | **entschieden [E]: reines Go**; Zielsystem Mac Studio / Mac mini |
-| D4 | Standardmodell | OFE-01 | v0.4 | nach ENC-053-Vergleich; Kandidat `multilingual-e5-small` |
+| D4 | ~~Standardmodell~~ | OFE-01 | erledigt | **entschieden [E]: `multilingual-e5-small`** (ADR-009) |
 | D5 | Standard-Indexformat | OFE-05 | v0.5 | beides bauen (IDX-040), Standard: eine Datei pro Namespace im Verzeichnis (passt zu Hunderten Namespaces, API-041; nur geänderte Namespaces neu schreiben) |
 | D6 | Matryoshka-Kürzung | OFE-06 | v0.5 | als Option im Modellpaket vorsehen, nicht Standard |
 | D7 | Sprachen für Satzzerlegung/Muster | OFE-08 | v0.7 | Deutsch + Englisch; Sprache als austauschbare Regel-Tabelle |
@@ -360,7 +360,7 @@ Abnahme: int8-Qualitätsgrenzen erfüllt; Speicher int8-Small < 200 MB; Leistung
 | 4.5 | erledigt in reinem Go (D3): Aufteilung nach Zeilen und Spalten, zeilenweise Schritte parallel; Durchsatz 58 → 122 Sätze/s |
 | 4.6 | offen: allokationsfreie Wiederverwendung (NFA-013) |
 | 4.7 | erledigt: `gopher-embed bench`, Ziele festgeschrieben (`docs/performance.md`) |
-| 4.8 | offen: Entscheidung Standardmodell (OFE-01), Vorschlag liegt vor |
+| 4.8 | erledigt: Standardmodell `multilingual-e5-small` (OFE-01 [E], ADR-009), `gopher-embed fetch` ohne Argument lädt es |
 | 4.9 | offen (SOLL): Memory-Mapping |
 
 

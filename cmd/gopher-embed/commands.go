@@ -92,8 +92,8 @@ var knownPrefixes = []struct {
 }
 
 func cmdFetch(ctx context.Context, args []string, e env) error {
-	fs := newFlagSet("fetch", e, "[flags] <repo>")
-	rev := fs.String("revision", "main", "branch, tag or commit; the package records the resolved commit")
+	fs := newFlagSet("fetch", e, "[flags] [<repo>]  (default: "+embed.DefaultModel.Repo+")")
+	rev := fs.String("revision", "", "branch, tag or commit; the package records the resolved commit (default: main, or the pinned revision of the default model)")
 	out := fs.String("out", "", "package directory (default models/<model name>)")
 	force := fs.Bool("force", false, "overwrite an existing package directory")
 	prefixes := prefixFlags{}
@@ -101,11 +101,20 @@ func cmdFetch(ctx context.Context, args []string, e env) error {
 	if err := parse(fs, args); err != nil {
 		return err
 	}
-	if fs.NArg() != 1 {
+	if fs.NArg() > 1 {
 		fs.Usage()
 		return errUsage
 	}
-	repo := fs.Arg(0)
+	repo := embed.DefaultModel.Repo
+	if fs.NArg() == 1 {
+		repo = fs.Arg(0)
+	}
+	if *rev == "" {
+		*rev = "main"
+		if repo == embed.DefaultModel.Repo {
+			*rev = embed.DefaultModel.Revision
+		}
+	}
 	if strings.Count(repo, "/") != 1 || strings.ContainsAny(repo, " ?#\\") || strings.Contains(repo, "..") {
 		return fmt.Errorf("invalid repository %q, want owner/name", repo)
 	}
