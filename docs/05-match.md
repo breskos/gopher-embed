@@ -19,8 +19,16 @@ Bindestriche und Leerzeichen in Namen.
 **MAT-005 MUSS [V]** Einfache deutsche Beugung: Genitiv-s und Apostroph („Leas“, „Jonas'“),
 Endungen bei Ortsnamen („im Café Krone“). Konfigurierbare Endungsliste.
 
+*Umgesetzt in v0.7 (ADR-017):* Endungen kommen aus der Sprachtabelle (Deutsch: „s“, „'s“, „'“; der
+bloße Apostroph nur nach s, x, z). Typen in `GazetteerOptions.Declined` werden wie Ortsnamen gebeugt:
+das letzte Wort nimmt „s“, „es“, „n“, „en“, die anderen tauschen die Adjektivendungen („Goldener Hirsch“
+→ „zum Goldenen Hirschen“). Für Personen bleibt das aus, damit „Leon“ nicht als „Leo“ mit Endung gilt.
+
 **MAT-006 MUSS [V]** Überlappende Treffer werden aufgelöst: längster Treffer gewinnt, bei Gleichstand der
 spezifischere Typ (Reihenfolge konfigurierbar).
+
+*Umgesetzt in v0.7:* Reihenfolge der Regeln: länger, dann exakt vor unscharf vor phonetisch, dann
+ohne vor mit Endung, dann Typ nach `TypeOrder`, dann früher im Text.
 
 **MAT-007 MUSS [V]** Mehrdeutige Treffer (zwei Personen namens „Jonas“) werden mit allen Kandidaten
 gemeldet; die Auflösung entscheidet der Aufrufer.
@@ -32,6 +40,9 @@ bei Bedarf neu gebaut, Lesen bleibt währenddessen möglich.
 
 **MAT-010 SOLL [V]** Tippfehlertolerante Suche (Damerau-Levenshtein) mit längenabhängiger Schwelle
 (z. B. 0 Fehler bis 4 Zeichen, 1 Fehler bis 8, sonst 2).
+
+*Umgesetzt in v0.7:* Schwelle über `GazetteerOptions.MaxDistance` änderbar. Kosten: 1.000 Einträge,
+30 Wörter, etwa 95 µs (M1); daher abschaltbar und standardmäßig aus.
 
 **MAT-011 SOLL [V]** Unscharfe Treffer werden als solche markiert und mit Abstand gemeldet.
 
@@ -49,6 +60,11 @@ bei Bedarf neu gebaut, Lesen bleibt währenddessen möglich.
 **MAT-021 MUSS [V]** Eigene Muster registrierbar (regulärer Ausdruck + Umwandlungsfunktion).
 
 **MAT-022 MUSS [V]** Mehrdeutige Uhrzeiten („um sieben“) werden mit allen Lesarten gemeldet.
+
+*Umgesetzt in v0.7:* Zwei Lesarten (vormittags und abends) haben gesprochene Zeiten bis 12 Uhr ohne
+Tageszeitwort („um sieben“, „halb acht“) und im Deutschen „um 7“ ohne „Uhr“. Ziffern mit „Uhr“ oder
+Doppelpunkt gelten im Deutschen als 24-Stunden-Zeit, im Englischen nicht. „abends“, „nachts“, „pm“
+legen die Lesart fest.
 
 ## Allgemein
 

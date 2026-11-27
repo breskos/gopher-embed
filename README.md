@@ -17,7 +17,9 @@ The vector index (`index`, v0.5) keeps one namespace per character, filters by m
 search and saves atomically. `pick` (v0.6) scores, deduplicates and diversifies candidates, fits them
 into token budgets and caches LLM results semantically; see
 [`docs/guide-retrieval.md`](docs/guide-retrieval.md). How to fetch, quantize and check a model is in
-[`docs/guide-model.md`](docs/guide-model.md). Matching and summarization follow.
+[`docs/guide-model.md`](docs/guide-model.md). `match` (v0.7) finds known names in German and English
+text, also inflected or misspelled, and extracts times, dates, amounts and phone numbers without a
+model; see [`docs/guide-match.md`](docs/guide-match.md). Summarization follows.
 
 ## Quick start
 
@@ -50,7 +52,7 @@ documentation will be in English.
 | `vec` | Vector helpers, conversion for gopher-learn |
 | `index` | Vector index with namespaces, metadata filters and atomic persistence |
 | `pick` | Scoring by relevance, recency and importance, MMR, token budgets, semantic cache |
-| `match` | Gazetteer, fuzzy and pattern matching for German text |
+| `match` | Known names (gazetteer, fuzzy, phonetic) and values (times, dates, amounts, phone numbers) in German and English text |
 | `summarize` | Sentence splitting, grouping, TextRank |
 | `rerank`, `nli` | Cross-encoder and natural language inference (later) |
 | `embed` | High-level API and model packages |

@@ -111,6 +111,19 @@ In steady state the encoder allocates only its result and a constant
 amount for goroutines; index search allocates the same for 8,192 and
 163,840 entries (NFA-013). Both are checked by tests.
 
+## Names and patterns (v0.7)
+
+`go test -run '^$' -bench . ./match/`, Apple M1. 1,000 entries (persons
+with first and last name as variants, places), a sentence of 30 words.
+
+| | time | allocations |
+|---|---|---|
+| `Gazetteer.Find`, exact (MAT-032: < 10 µs) | 7.3 µs | 6 |
+| same with `Fuzzy` | 94 µs | 5 |
+| same with `Phonetic` | 22 µs | 124 |
+| `Gazetteer.Add` of all 1,000 entries | 5 ms | |
+| `Extractor.Extract`, sentence with date, time, phone and amount | 21 µs | 128 |
+
 ## Not measured yet
 
-HNSW search (IDX-050, v0.9), name matching (MAT-032).
+HNSW search (IDX-050, v0.9).

@@ -131,7 +131,7 @@ wichtigsten als Aliase (`var ErrModelMismatch = index.ErrModelMismatch`). Altern
 | D4 | ~~Standardmodell~~ | OFE-01 | erledigt | **entschieden [E]: `multilingual-e5-small`** (ADR-009) |
 | D5 | ~~Standard-Indexformat~~ | OFE-05 | erledigt | **entschieden [E]: Verzeichnis mit einer Datei pro Namespace**; eine Datei bleibt wählbar |
 | D6 | Matryoshka-Kürzung | OFE-06 | v0.5 | als Option im Modellpaket vorsehen, nicht Standard |
-| D7 | Sprachen für Satzzerlegung/Muster | OFE-08 | v0.7 | **Entschieden [E] 2026-11-27:** Deutsch + Englisch; Sprache als austauschbare Regel-Tabelle |
+| D7 | Sprachen für Satzzerlegung/Muster | OFE-08 | v0.7 | **Entschieden [E] 2026-11-27:** Deutsch + Englisch; Sprache als austauschbare Regel-Tabelle (`match.Language`, v0.7) |
 | D8 | NLI-Modell / DeBERTa | OFE-04 | v0.10 | später |
 | D9 | CI-Plattform und Modell-Cache | NFA-031 | v0.1 | GitHub Actions, `actions/cache` für `models/`, Download per `gopher-embed fetch` (ab v0.3) |
 
@@ -202,6 +202,9 @@ importieren.
 | 012 | Vorwärtsrechnung ohne Padding, Textvorbereitung wie sentence-transformers (v0.3) |
 | 013 | int8 nur für Gewichte (v0.4) |
 | 014 | Vektorindex: Aufbau, Reihenfolge, Dateiformat (v0.5) |
+| 015 | Tokenizer-Lader und BPE (v0.6.1) |
+| 016 | Wiederverwendung von Arbeitsspeicher, Memory-Mapping (v0.6.1) |
+| 017 | Namens- und Mustererkennung (v0.7) |
 
 ---
 
@@ -437,6 +440,18 @@ Ebenfalls parallelisierbar (hängt nur von `vec` ab).
 | 7.7 | Korpus, Fuzz, Benchmark < 10 µs | MAT-031, 032 |
 
 Unabhängig von allen anderen Paketen, kann jederzeit parallel laufen.
+
+**Stand v0.7 (2026-11-27):**
+
+| # | Stand |
+|---|---|
+| 7.1 | erledigt: `Gazetteer` mit Einträgen (Kennung, Typ, Hauptform, Varianten), Aho-Corasick über die Bytes des gefalteten Texts, Byte- und Rune-Offsets ins Original (ADR-017) |
+| 7.2 | erledigt: Groß/klein, ä/ae, ö/oe, ü/ue, ß/ss, weitere Akzente (é/e, auch zerlegt geschrieben), Bindestriche und Leerzeichen; Wortgrenzen |
+| 7.3 | erledigt: Endungen aus der Sprachtabelle („Leas“, „Lea's“, „Jonas'“); Typen in `Declined` werden wie Ortsnamen gebeugt („zum Goldenen Hirschen“); längster Treffer, dann exakt, dann ungebeugt, dann `TypeOrder`; alle Kandidaten bei Mehrdeutigkeit |
+| 7.4 | erledigt: unveränderlicher Stand hinter `atomic.Pointer`, Änderungen bauen neu und tauschen aus |
+| 7.5 | erledigt: `Extractor` mit Telefon (Format austauschbar, auch per regulärem Ausdruck), Geld in Cent mit Zahlwörtern, Uhrzeit mit allen Lesarten, Datum relativ zum Bezugsdatum, Zahlen; eigene Muster; Deutsch und Englisch als Sprachtabellen (OFE-08) |
+| 7.6 | erledigt: Damerau-Levenshtein mit Längenschwelle (einstellbar), Abstand im Treffer; Kölner Phonetik (`ColognePhonetic`, Option `Phonetic`) |
+| 7.7 | erledigt: Korpus `testdata/match` (28 Sätze), Fuzz-Tests, Abgleich der unscharfen Suche mit Brute Force; 1.000 Einträge, 30 Wörter: 7,3 µs (M1) |
 
 ### v0.8 – Verdichten (`summarize`)
 
