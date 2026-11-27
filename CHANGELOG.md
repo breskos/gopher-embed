@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.8)
+## v0.8 (2026-11-27)
 
 - `summarize.Splitter` (SUM-001–003): German and English sentences with byte
   and rune offsets; abbreviations, initials, ordinal dates, decimals,
