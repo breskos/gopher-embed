@@ -449,7 +449,7 @@ Unabhängig von allen anderen Paketen, kann jederzeit parallel laufen.
 |---|---|
 | 9.1 | erledigt: HNSW (M, EfConstruction, EfSearch, Seed), sequenzieller Aufbau mit PCG-Seed (ADR-010) |
 | 9.2 | erledigt: automatischer Wechsel ab 5.000 Einträgen je Namespace, API unverändert |
-| 9.3 | Recall@10 = 1.000 auf geclusterten 100.000 × 384 (Ziel 0,95 erreicht); Suche 3,7 ms statt < 1 ms — **offen** (IDX-050) |
+| 9.3 | erledigt: Recall@10 = 1.000 auf geclusterten 100.000 × 384, Suche 0,58 ms mit EfSearch 24 (IDX-050 erreicht, ADR-010) |
 | 9.4 | erledigt: Graph wird mit Format v2 gespeichert, Filter und Löschmarken in der Suche; Abweichung von IDX-042 für Namespaces mit Graph (ADR-010) |
 | 9.5 | erledigt: `LoadOptions.Map`, Spalten-Blöcke ausgerichtet, Kopie bei Änderungen |
 

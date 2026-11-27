@@ -11,7 +11,9 @@ persists the graph (9.4) and maps the index file into memory (9.5).
 ## Decisions
 
 - **Parameters:** M = 16 links per node above layer 0 and 2·M on layer 0,
-  EfConstruction = 200, EfSearch = 64, seed 1 by default. The switch to HNSW
+  EfConstruction = 200, EfSearch = 24, seed 1 by default. EfSearch 24 comes
+  from a sweep on 100,000 clustered vectors (recall@10 1.000, 0.58 ms);
+  16 gives 0.969 at 0.22 ms, 12 gives 0.947. The switch to HNSW
   is at 5,000 live entries per namespace (`ApproximateFrom`; negative
   disables it). Parameters and the threshold are stored in the file header,
   so a loaded index behaves like the one saved.
@@ -49,7 +51,8 @@ persists the graph (9.4) and maps the index file into memory (9.5).
 |---|---|---|
 | recall@10, 100,000 × 384, clustered data, ef 64 | 1.000 | ≥ 0.95 (IDX-022) |
 | build, 100,000 × 384 | 3.1 min | — |
-| search, 100,000 × 384, ef 64 | 3.7 ms | < 1 ms (IDX-050) **not met** |
+| search, 100,000 × 384, ef 64 | 2.0 ms | < 1 ms (IDX-050) **not met** at 64 |
+| search, 100,000 × 384, ef 24 (default) | 0.58 ms, recall 1.000 | < 1 ms (IDX-050) met |
 | recall@10, 100,000 × 384, uniformly random vectors, ef 64 | 0.089 | — |
 
 The random case is a limit of the approach: uniformly random vectors in 384
@@ -60,7 +63,6 @@ clustered case. The test measures with clustered vectors and fresh queries
 
 ## Consequences
 
-The search latency target of IDX-050 is open. Likely levers are a smaller
-EfSearch with a measured recall, int8 distance kernels in the graph, and
-lower memory traffic from the unit-vector copy. These are the next step, not
-part of this ADR.
+The search latency target of IDX-050 is met on clustered data with the
+default EfSearch 24. The recall margin is measured on one data set; on
+other data the recall at EfSearch 24 must be checked before relying on it.

@@ -143,7 +143,9 @@ clustered vectors, fresh queries, ef 64 (ADR-010).
 |---|---|---|
 | build | 3.1 min | — |
 | recall@10 | 1.000 | ≥ 0.95 |
-| search per query | 3.7 ms | < 1 ms, not met |
+| search per query, ef 64 | 2.0 ms | — |
+| search per query, ef 24 (default) | 0.58 ms | < 1 ms |
+| recall@10 at ef 24 | 1.000 | ≥ 0.95 |
 
 Uniformly random vectors in 384 dimensions give recall@10 = 0.089 at the same
 size; see ADR-010.

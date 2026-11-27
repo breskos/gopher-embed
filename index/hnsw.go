@@ -19,7 +19,7 @@ type HNSWOptions struct {
 	// EfConstruction is the candidate list size while building. Default 200.
 	EfConstruction int
 	// EfSearch is the candidate list size while searching; it must be at
-	// least the number of results wanted. Default 64.
+	// least the number of results wanted. Default 24 (see ADR-010).
 	EfSearch int
 	// Seed makes the layer assignment, and so the graph, reproducible
 	// (ADR-002). Zero uses seed 1.
@@ -35,7 +35,7 @@ func hnswDefaults(o HNSWOptions) (HNSWOptions, error) {
 		o.EfConstruction = 200
 	}
 	if o.EfSearch == 0 {
-		o.EfSearch = 64
+		o.EfSearch = 24
 	}
 	if o.Seed == 0 {
 		o.Seed = 1

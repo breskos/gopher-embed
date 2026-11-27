@@ -211,20 +211,59 @@ func TestHNSWTargetSize(t *testing.T) {
 		for _, i := range exactTop(vs, q, 10) {
 			want[i] = true
 		}
-		for _, c := range h.search(q, 10, 64, nil) {
+		for _, c := range h.search(q, 10, h.opts.EfSearch, nil) {
 			if want[c.node] {
 				hit++
 			}
 		}
 	}
 	recall := float64(hit) / float64(len(queries)*10)
-	t.Logf("recall@10 (ef 64) = %.4f", recall)
+	t.Logf("recall@10 (default EfSearch) = %.4f", recall)
 	if recall < 0.95 {
 		t.Errorf("recall@10 = %.4f, want ≥ 0.95", recall)
 	}
 	start = time.Now()
 	for _, q := range queries {
-		h.search(q, 10, 64, nil)
+		h.search(q, 10, h.opts.EfSearch, nil)
 	}
 	t.Logf("search per query: %v", time.Since(start)/time.Duration(len(queries)))
+}
+
+// Sweep of EfSearch at the target size: recall and latency for each value
+// on one graph. Runs with HNSW_LARGE=1.
+func TestHNSWEfSweep(t *testing.T) {
+	if os.Getenv("HNSW_LARGE") != "1" {
+		t.Skip("set HNSW_LARGE=1 to sweep at 100,000 vectors")
+	}
+	vs, queries := clusteredSet(100000, 384, 2000, 21)
+	h, err := newHNSW(384, HNSWOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vs {
+		h.add(v)
+	}
+	want := make([]map[int]bool, len(queries))
+	for qi, q := range queries {
+		want[qi] = map[int]bool{}
+		for _, i := range exactTop(vs, q, 10) {
+			want[qi][i] = true
+		}
+	}
+	for _, ef := range []int{12, 16, 24, 32, 48, 64} {
+		hit := 0
+		for qi, q := range queries {
+			for _, c := range h.search(q, 10, ef, nil) {
+				if want[qi][c.node] {
+					hit++
+				}
+			}
+		}
+		start := time.Now()
+		for _, q := range queries {
+			h.search(q, 10, ef, nil)
+		}
+		per := time.Since(start) / time.Duration(len(queries))
+		t.Logf("ef=%d recall@10=%.4f per query=%v", ef, float64(hit)/float64(len(queries)*10), per)
+	}
 }
