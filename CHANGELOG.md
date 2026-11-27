@@ -3,6 +3,27 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
+## Unreleased (v0.7)
+
+- `match.Gazetteer` (MAT-001 ff.): known names with types and variants,
+  found in one pass (Aho-Corasick) with byte and rune offsets; case, ä/ae,
+  ß/ss, accents, hyphens and spaces folded; word boundaries; genitive
+  endings ("Leas", "Jonas'") and declined place names ("zum Goldenen
+  Hirschen"); overlaps resolved by length and `TypeOrder`; ambiguous names
+  with all candidates; entries added and removed while `Find` keeps
+  running. 1,000 entries, 30 words: 7.3 µs (MAT-032).
+- Optional fuzzy matching (Damerau-Levenshtein with a length-dependent
+  limit) and phonetic matching (Kölner Phonetik); `Distance` and
+  `ColognePhonetic` are exported.
+- `match.Extractor`: phone numbers (format replaceable), amounts in cents
+  (also in words), times in minutes with all readings ("um sieben" →
+  7:00 and 19:00), dates against a reference date ("nächsten Freitag", "in
+  drei Tagen"), numbers in digits and words; custom patterns with a
+  conversion function (MAT-020 ff.).
+- `match.Language`: German and English as tables of words and rules
+  (OFE-08), adaptable for a game world.
+- Guide [`docs/guide-match.md`](docs/guide-match.md), ADR-017.
+
 ## v0.6.1 (2026-11-27)
 
 - `tokenize.LoadDir`: `tokenizer.json`, otherwise `sentencepiece.bpe.model`
