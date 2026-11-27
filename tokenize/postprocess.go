@@ -23,6 +23,9 @@ type specialToken struct {
 type postProcessor struct {
 	single, pair []templateItem
 	specials     map[string]specialToken
+	// trimOffsets removes spaces from the offsets of byte-level tokens
+	// before the special tokens are added (ByteLevel, RobertaProcessing).
+	trimOffsets, addPrefixSpace bool
 }
 
 func parsePostProcessor(raw json.RawMessage) (*postProcessor, error) {
@@ -38,6 +41,8 @@ func parsePostProcessor(raw json.RawMessage) (*postProcessor, error) {
 		return parseBertProcessing(raw)
 	case "RobertaProcessing":
 		return parseRobertaProcessing(raw)
+	case "ByteLevel":
+		return byteLevelProcessor(raw)
 	case "TemplateProcessing":
 		var v struct {
 			Single        []map[string]json.RawMessage `json:"single"`
@@ -106,7 +111,18 @@ func (p *postProcessor) apply(a, b *Encoding) Encoding {
 	if b != nil {
 		tmpl = p.pair
 	}
+	if p.trimOffsets {
+		trimOffsets(a, p.addPrefixSpace)
+		if b != nil {
+			trimOffsets(b, p.addPrefixSpace)
+		}
+	}
 	var out Encoding
+	size := a.Len() + p.added(b != nil)
+	if b != nil {
+		size += b.Len()
+	}
+	out.reserve(size)
 	for _, it := range tmpl {
 		if it.special != "" {
 			s := p.specials[it.special]

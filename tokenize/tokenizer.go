@@ -42,6 +42,17 @@ type Encoding struct {
 	Truncated bool
 }
 
+// reserve allocates room for n tokens in empty slices.
+func (e *Encoding) reserve(n int) {
+	e.IDs = make([]int, 0, n)
+	e.Tokens = make([]string, 0, n)
+	e.TypeIDs = make([]int, 0, n)
+	e.AttentionMask = make([]int, 0, n)
+	e.SpecialTokensMask = make([]int, 0, n)
+	e.Offsets = make([]Offset, 0, n)
+	e.ByteOffsets = make([]Offset, 0, n)
+}
+
 // Len returns the number of tokens.
 func (e Encoding) Len() int { return len(e.IDs) }
 
@@ -140,7 +151,7 @@ func FromJSON(data []byte) (*Tokenizer, error) {
 	if isNull(f.Model) {
 		return nil, fmt.Errorf("%w: no model", ErrCorrupt)
 	}
-	typ, err := componentType(f.Model)
+	typ, err := modelType(f.Model)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +162,10 @@ func FromJSON(data []byte) (*Tokenizer, error) {
 		}
 	case "WordPiece":
 		if t.model, err = parseWordPiece(f.Model); err != nil {
+			return nil, err
+		}
+	case "BPE":
+		if t.model, err = parseBPE(f.Model); err != nil {
 			return nil, err
 		}
 	default:
@@ -180,6 +195,9 @@ func FromJSON(data []byte) (*Tokenizer, error) {
 func (t *Tokenizer) encodeSequence(text string) Encoding {
 	runes, byteOff := decodeText(text)
 	var enc Encoding
+	// Most tokens cover several characters; this avoids regrowing the
+	// slices for typical text.
+	enc.reserve(len(runes)/3 + 4)
 	for _, seg := range t.splitAdded(runes) {
 		if seg.added != nil {
 			off := Offset{seg.start, seg.end}
@@ -276,6 +294,27 @@ func (t *Tokenizer) IDToToken(id int) (string, bool) {
 
 // VocabSize returns the number of entries in the model vocabulary.
 func (t *Tokenizer) VocabSize() int { return t.model.vocabSize() }
+
+// modelType returns the type of the model. Older files (GPT-2) omit it;
+// tokenizers then recognizes the model by its fields, and so do we.
+func modelType(raw json.RawMessage) (string, error) {
+	var v map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return "", fmt.Errorf("%w: %v", ErrCorrupt, err)
+	}
+	if _, ok := v["type"]; ok {
+		return componentType(raw)
+	}
+	switch {
+	case v["merges"] != nil:
+		return "BPE", nil
+	case v["max_input_chars_per_word"] != nil:
+		return "WordPiece", nil
+	case v["unk_id"] != nil:
+		return "Unigram", nil
+	}
+	return "", fmt.Errorf("%w: model without type", ErrCorrupt)
+}
 
 func componentType(raw json.RawMessage) (string, error) {
 	var v struct {

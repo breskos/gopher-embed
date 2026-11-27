@@ -35,6 +35,8 @@ func parseDecoder(raw json.RawMessage) (decoder, error) {
 			return nil, err
 		}
 		return metaspaceDecoder{m}, nil
+	case "ByteLevel":
+		return byteLevelDecoder{}, nil
 	case "WordPiece":
 		v := struct {
 			Prefix  *string `json:"prefix"`

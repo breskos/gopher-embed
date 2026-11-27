@@ -131,7 +131,7 @@ wichtigsten als Aliase (`var ErrModelMismatch = index.ErrModelMismatch`). Altern
 | D4 | ~~Standardmodell~~ | OFE-01 | erledigt | **entschieden [E]: `multilingual-e5-small`** (ADR-009) |
 | D5 | ~~Standard-Indexformat~~ | OFE-05 | erledigt | **entschieden [E]: Verzeichnis mit einer Datei pro Namespace**; eine Datei bleibt wählbar |
 | D6 | Matryoshka-Kürzung | OFE-06 | v0.5 | als Option im Modellpaket vorsehen, nicht Standard |
-| D7 | Sprachen für Satzzerlegung/Muster | OFE-08 | v0.7 | Deutsch + Englisch; Sprache als austauschbare Regel-Tabelle |
+| D7 | Sprachen für Satzzerlegung/Muster | OFE-08 | v0.7 | **Entschieden [E] 2026-11-27:** Deutsch + Englisch; Sprache als austauschbare Regel-Tabelle |
 | D8 | NLI-Modell / DeBERTa | OFE-04 | v0.10 | später |
 | D9 | CI-Plattform und Modell-Cache | NFA-031 | v0.1 | GitHub Actions, `actions/cache` für `models/`, Download per `gopher-embed fetch` (ab v0.3) |
 
@@ -284,8 +284,8 @@ Abnahme: IDs und Offsets exakt gleich für 100 % des Korpus bei allen Kandidaten
 | 2.7 | erledigt: Offsets, Kürzen, Paare, Padding, `Count`, `Decode` |
 | 2.8 | erledigt (ADR-011) |
 | 2.9 | erledigt: beide Kandidaten, Mini-Tokenizer und 5 synthetische Tokenizer stimmen exakt; CI-Job `reference` lädt die Dateien |
-| 2.10 | erledigt: Fuzz, Race, Benchmark. Kurzer Satz ≈ 14 µs (Ziel 20 µs erreicht), aber ≈ 140 Allokationen; allokationsfrei ist offen |
-| 2.11 | offen (SOLL): `vocab.txt`/`sentencepiece.bpe.model`-Lader, BPE |
+| 2.10 | erledigt: Fuzz, Race, Benchmark. Kurzer Satz ≈ 14 µs (Ziel 20 µs erreicht); Allokationen 139 → 76 (v0.6.1, ADR-016), übrig bleiben die proportional zur Ausgabe |
+| 2.11 | erledigt (v0.6.1, ADR-015): `vocab.txt`- und `sentencepiece.bpe.model`-Lader (`tokenize.LoadDir`), BPE mit ByteLevel; exakt gleich wie transformers/tokenizers, auch für das echte e5-SentencePiece-Modell und GPT-2 |
 
 Hinweis: Ungültiges UTF-8 wird wie in Python pro Byte durch U+FFFD ersetzt, nicht wie bei
 `strings.ToValidUTF8` (ADR-006).
@@ -329,7 +329,7 @@ Abnahme: Kosinus ≥ 0,9999 und max. Abweichung < 1e-4 für mindestens ein Kandi
 | 3.9 | erledigt: `embed.Load`, `Embed`, `EmbedOne`, `Embedder`, Manifest mit SHA-256, Rollen und Präfixe, `slog` |
 | 3.10 | erledigt: `fetch` (echt gegen Hugging Face getestet), `embed`, zusätzlich `manifest` |
 | 3.11 | erledigt: e5 max. Abweichung 2,5·10⁻⁷, paraphrase 6,3·10⁻⁷; ENC-053 16/16 für beide; CI-Job `reference` lädt die Modelle |
-| 3.12 | offen: Leitfaden „Modell vorbereiten“ (Kurzform im README) |
+| 3.12 | erledigt (v0.6.1): Leitfaden [`guide-model.md`](guide-model.md) |
 
 Gemessen (M1, e5-small, ein kurzer Satz mit 11 Tokens): 43 ms auf einem Kern, 17 ms auf allen Kernen;
 Stapel: 24 Sätze/s auf einem Kern, 58 Sätze/s auf allen. Optimierung folgt in v0.4.
@@ -359,10 +359,10 @@ Abnahme: int8-Qualitätsgrenzen erfüllt; Speicher int8-Small < 200 MB; Leistung
 | 4.3 | erledigt: `model.gemb` (ADR-007/013), deterministisch, Prüfsumme |
 | 4.4 | erledigt: `gopher-embed quantize` mit Bericht; e5 mittlerer Kosinus 0,99987, min. 0,99906, Recall@10-Verlust 1,3 pp |
 | 4.5 | erledigt in reinem Go (D3): Aufteilung nach Zeilen und Spalten, zeilenweise Schritte parallel; Durchsatz 58 → 122 Sätze/s |
-| 4.6 | offen: allokationsfreie Wiederverwendung (NFA-013) |
+| 4.6 | erledigt (v0.6.1, ADR-016): Arbeitsspeicher pro Encoder wiederverwendet; im eingeschwungenen Zustand nur Ergebnis + konstanter Anteil (32er-Stapel 9,2 MB → 0,6 MB pro Aufruf); Indexsuche unabhängig von der Indexgröße; beides per Test gesichert |
 | 4.7 | erledigt: `gopher-embed bench`, Ziele festgeschrieben (`docs/performance.md`) |
 | 4.8 | erledigt: Standardmodell `multilingual-e5-small` (OFE-01 [E], ADR-009), `gopher-embed fetch` ohne Argument lädt es |
-| 4.9 | offen (SOLL): Memory-Mapping |
+| 4.9 | erledigt (v0.6.1, ADR-016): `model.gemb` wird unter macOS/Linux/BSD eingeblendet, sonst gelesen; Tensoren sind Sichten statt Kopien. e5 int8 lädt in 29 statt 70–93 ms, Go-Heap 1 statt 114 MB |
 
 
 ### v0.5 – Index
@@ -460,7 +460,7 @@ gopher-learn in `require` des Hauptmoduls (Konflikt mit NFA-001/API-030).
 | 9.2 | Automatischer Wechsel ab Schwelle (Standard 5.000), API transparent | IDX-020, 023 |
 | 9.3 | Recall@10 ≥ 0,95 bei 100.000 × 384, Suche < 1 ms | IDX-022, 050 |
 | 9.4 | HNSW mit Filtern während der Suche, Löschmarken, Verdichtung, Persistenz des Graphen | IDX-012, 031, 040 |
-| 9.5 | Memory-Mapping für Index, falls nicht in v0.4 erledigt | ENC-013 |
+| 9.5 | Memory-Mapping für den Index (das Modell ist seit v0.6.1 eingeblendet, ADR-016) | ENC-013 |
 
 ### v0.10 – Genauer (`rerank`, `nli`)
 

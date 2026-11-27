@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -381,7 +382,7 @@ func TestLoadErrors(t *testing.T) {
 
 func TestXLMRPositionIDs(t *testing.T) {
 	m := &Model{cfg: Config{Architecture: XLMRoberta, PadTokenID: 1}}
-	got := m.positionIDs([]int{0, 5, 1, 7})
+	got := m.positionIDs(nil, []int{0, 5, 1, 7})
 	want := []int{2, 3, 1, 4}
 	for i := range want {
 		if got[i] != want[i] {
@@ -449,5 +450,40 @@ func BenchmarkEmbed(b *testing.B) {
 			}
 			b.ReportMetric(float64(32*b.N)/b.Elapsed().Seconds(), "sentences/s")
 		})
+	}
+}
+
+// bytesPerCall returns the average heap bytes allocated by f.
+func bytesPerCall(f func()) float64 {
+	f() // warm up pools
+	var a, b runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&a)
+	const n = 20
+	for range n {
+		f()
+	}
+	runtime.ReadMemStats(&b)
+	return float64(b.TotalAlloc-a.TotalAlloc) / n
+}
+
+// NFA-013: a reused model allocates only its result and a constant amount;
+// the working memory does not grow with the number of tokens.
+func TestEmbedSteadyStateAllocations(t *testing.T) {
+	m, tok := loadTiny(t, "wordpiece", WithWorkers(1))
+	short := inputs(t, tok, "Lea trinkt Kaffee.")
+	long := inputs(t, tok, strings.Repeat("Lea trinkt Kaffee im Café Krone und erzählt Jonas von ihrem Tag. ", 6))
+	run := func(in []Input) func() {
+		return func() {
+			if _, err := m.Embed(context.Background(), in); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	bs, bl := bytesPerCall(run(short)), bytesPerCall(run(long))
+	t.Logf("bytes per call: short %.0f, long %.0f (%d tokens)", bs, bl, len(long[0].IDs))
+	// Without reuse, the long text needs > 100 KB of buffers per call.
+	if bl > 4096 || bl > bs+1024 {
+		t.Errorf("steady state allocates %.0f bytes for %d tokens (short: %.0f)", bl, len(long[0].IDs), bs)
 	}
 }

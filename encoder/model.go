@@ -38,6 +38,8 @@ type Model struct {
 	normalize bool
 	maxTokens int
 	workers   int
+	spaces    *spaces // reused working memory (NFA-013)
+	noMmap    bool
 }
 
 // Option configures Load.
@@ -53,6 +55,11 @@ func WithPooling(p Pooling) Option { return func(m *Model) { m.pooling = p } }
 // WithNormalize overrides whether embeddings are L2-normalized (ENC-022).
 func WithNormalize(on bool) Option { return func(m *Model) { m.normalize = on } }
 
+// WithoutMemoryMap reads model.gemb into memory instead of mapping it
+// (ENC-013). Mapping is the default where the operating system supports
+// it; it shares the file with the page cache and loads faster.
+func WithoutMemoryMap() Option { return func(m *Model) { m.noMmap = true } }
+
 // Load reads a model directory in the layout of sentence-transformers:
 // config.json, model.safetensors, and optionally modules.json,
 // 1_Pooling/config.json and sentence_bert_config.json, which decide pooling,
@@ -63,11 +70,15 @@ func Load(dir string, opts ...Option) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	w, quant, err := loadModelWeights(dir, cfg)
+	probe := &Model{}
+	for _, o := range opts {
+		o(probe)
+	}
+	w, quant, err := loadModelWeights(dir, cfg, !probe.noMmap)
 	if err != nil {
 		return nil, err
 	}
-	m := &Model{cfg: cfg, w: w, quant: quant, pooling: PoolMean, maxTokens: cfg.MaxInputTokens()}
+	m := &Model{cfg: cfg, w: w, quant: quant, pooling: PoolMean, maxTokens: cfg.MaxInputTokens(), spaces: &spaces{}}
 	if err := m.readSentenceTransformers(dir); err != nil {
 		return nil, err
 	}
@@ -79,10 +90,10 @@ func Load(dir string, opts ...Option) (*Model, error) {
 
 // loadModelWeights reads model.gemb if present (gopher-embed format, for
 // example quantized), else model.safetensors.
-func loadModelWeights(dir string, cfg Config) (*weights, string, error) {
+func loadModelWeights(dir string, cfg Config, mmap bool) (*weights, string, error) {
 	gemb := filepath.Join(dir, GembFile)
 	if _, err := os.Stat(gemb); err == nil {
-		w, q, err := loadGemb(gemb, cfg)
+		w, q, err := loadGemb(gemb, cfg, mmap)
 		if err != nil {
 			return nil, "", fmt.Errorf("%s: %w", dir, err)
 		}
@@ -228,14 +239,23 @@ func (m *Model) workerCount() int {
 // embedding alone and in any batch, bit for bit (ENC-020, ENC-023), and the
 // result does not depend on the number of workers (ENC-024). Cancellation
 // is checked between layers (ENC-026).
+//
+// Working memory is reused across calls (NFA-013): in steady state a call
+// allocates its result (one block for all vectors) and a constant amount
+// for goroutines, independent of the number of tokens.
 func (m *Model) Embed(ctx context.Context, inputs []Input) ([][]float32, error) {
-	st, err := m.forward(ctx, inputs, false)
+	ws := m.getWorkspace()
+	defer m.putWorkspace(ws)
+	st, err := m.forward(ctx, ws, inputs, false)
 	if err != nil {
 		return nil, err
 	}
+	H := m.cfg.Hidden
+	block := make([]float32, len(inputs)*H)
+	ws.acc = grow(ws.acc, H)
 	out := make([][]float32, len(inputs))
 	for i := range inputs {
-		out[i] = m.pool(st.hidden, st.offsets[i], len(inputs[i].IDs))
+		out[i] = m.pool(block[i*H:(i+1)*H:(i+1)*H], ws.acc, st.hidden, st.offsets[i], len(inputs[i].IDs))
 	}
 	return out, nil
 }
@@ -244,7 +264,9 @@ func (m *Model) Embed(ctx context.Context, inputs []Input) ([][]float32, error) 
 // (index 0) and after every layer, each [tokens][hidden] flattened. It is
 // meant for debugging and layer-by-layer reference tests.
 func (m *Model) HiddenStates(ctx context.Context, in Input) ([][]float32, error) {
-	st, err := m.forward(ctx, []Input{in}, true)
+	ws := m.getWorkspace()
+	defer m.putWorkspace(ws)
+	st, err := m.forward(ctx, ws, []Input{in}, true)
 	if err != nil {
 		return nil, err
 	}

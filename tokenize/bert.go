@@ -303,21 +303,19 @@ func parseBertProcessing(raw json.RawMessage) (*postProcessor, error) {
 }
 
 // parseRobertaProcessing is <s> A </s> (</s> B </s>), all type IDs 0.
-// trim_offsets only matters for byte-level BPE, which is not supported, so
-// files that request it are rejected rather than tokenized with different
-// offsets.
+// trim_offsets (default true) removes spaces from the offsets of
+// byte-level tokens, as the ByteLevel post-processor does.
 func parseRobertaProcessing(raw json.RawMessage) (*postProcessor, error) {
 	var v struct {
-		Sep         [2]json.RawMessage `json:"sep"`
-		Cls         [2]json.RawMessage `json:"cls"`
-		TrimOffsets *bool              `json:"trim_offsets"`
+		Sep            [2]json.RawMessage `json:"sep"`
+		Cls            [2]json.RawMessage `json:"cls"`
+		TrimOffsets    *bool              `json:"trim_offsets"`
+		AddPrefixSpace *bool              `json:"add_prefix_space"`
 	}
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return nil, fmt.Errorf("%w: RobertaProcessing: %v", ErrCorrupt, err)
 	}
-	if v.TrimOffsets == nil || *v.TrimOffsets {
-		return nil, fmt.Errorf("%w: RobertaProcessing with trim_offsets", ErrUnsupported)
-	}
+	trim, prefix := v.TrimOffsets == nil || *v.TrimOffsets, v.AddPrefixSpace == nil || *v.AddPrefixSpace
 	sep, sepID, err := tokenAndID(v.Sep)
 	if err != nil {
 		return nil, err
@@ -333,6 +331,8 @@ func parseRobertaProcessing(raw json.RawMessage) (*postProcessor, error) {
 			cls: {ids: []int{clsID}, tokens: []string{cls}},
 			sep: {ids: []int{sepID}, tokens: []string{sep}},
 		},
+		trimOffsets:    trim,
+		addPrefixSpace: prefix,
 	}, nil
 }
 

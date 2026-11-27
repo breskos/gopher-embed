@@ -2,10 +2,12 @@ package encoder
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/breskos/gopher-embed/internal/qualityset"
@@ -135,5 +137,63 @@ func TestQuantizationQualityCandidateModels(t *testing.T) {
 				t.Errorf("ENC-042 violated: %+v", rep)
 			}
 		})
+	}
+}
+
+// ENC-013: model.gemb is memory-mapped where possible; mapped, read and
+// re-quantized models give bit-identical embeddings, and a quantized copy
+// keeps the mapping alive after the original is gone.
+func TestGembMemoryMap(t *testing.T) {
+	m, tok := loadTiny(t, "wordpiece")
+	dir := copyTiny(t)
+	if err := m.Quantize().Save(filepath.Join(dir, GembFile)); err != nil {
+		t.Fatal(err)
+	}
+	mapped, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := Load(dir, WithoutMemoryMap())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.w.mapped != nil {
+		t.Error("WithoutMemoryMap still mapped the file")
+	}
+	if runtime.GOOS == "darwin" || runtime.GOOS == "linux" {
+		if mapped.w.mapped == nil {
+			t.Error("model.gemb not mapped")
+		}
+	}
+	texts := qualityset.Texts()
+	a, b := embedTexts(t, mapped, tok, texts), embedTexts(t, read, tok, texts)
+	copyOf := mapped.Quantize()
+	mapped = nil
+	runtime.GC()
+	runtime.GC()
+	c := embedTexts(t, copyOf, tok, texts)
+	for i := range a {
+		if !sameBits(a[i], b[i]) || !sameBits(a[i], c[i]) {
+			t.Fatalf("text %d: mapped, read and copied models differ", i)
+		}
+	}
+}
+
+func TestViews(t *testing.T) {
+	buf := make([]byte, 13)
+	binary.LittleEndian.PutUint32(buf[1:], math.Float32bits(1.5))
+	binary.LittleEndian.PutUint32(buf[5:], math.Float32bits(-2))
+	// Unaligned: decoded copy.
+	if got := viewFloat32(buf[1:9]); len(got) != 2 || got[0] != 1.5 || got[1] != -2 {
+		t.Errorf("viewFloat32 unaligned = %v", got)
+	}
+	if got := viewFloat32(nil); got == nil || len(got) != 0 {
+		t.Errorf("viewFloat32(nil) = %v", got)
+	}
+	if got := viewInt8([]byte{0xff, 1}); got[0] != -1 || got[1] != 1 {
+		t.Errorf("viewInt8 = %v", got)
+	}
+	if got := viewInt8(nil); got == nil || len(got) != 0 {
+		t.Errorf("viewInt8(nil) = %v", got)
 	}
 }

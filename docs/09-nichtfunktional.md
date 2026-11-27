@@ -26,6 +26,9 @@ eines M1; gemessen 45,8 / 18,0 ms (`docs/performance.md`).
 
 **NFA-013 MUSS [V]** Wiederverwendete Kodierer und Suchen allokieren im eingeschwungenen Zustand nicht
 oder nur konstant viel.
+*Umgesetzt in v0.6.1 (ADR-016):* Encoder und Indexsuche allokieren im eingeschwungenen Zustand nur
+ihr Ergebnis und einen konstanten Anteil (Tests `TestEmbedSteadyStateAllocations`,
+`TestSearchAllocationsIndependentOfSize`). Der Tokenizer allokiert proportional zu seiner Ausgabe.
 
 **NFA-014 MUSS [V]** Benchmarks für Tokenizer, Encoder, Index, Auswahl und Namenserkennung; jede
 Pull-Anfrage wird gegen den Hauptzweig gemessen und scheitert bei Rückschritten über einer Schwelle.

@@ -42,6 +42,12 @@ func parsePreTokenizer(raw json.RawMessage) (preTokenizer, error) {
 		return bertPreTokenizer{}, nil
 	case "WhitespaceSplit":
 		return whitespaceSplit{}, nil
+	case "ByteLevel":
+		prefix, _, regex, err := parseByteLevel(raw)
+		if err != nil {
+			return nil, err
+		}
+		return byteLevelPre{addPrefixSpace: prefix, useRegex: regex}, nil
 	case "Metaspace":
 		var v struct {
 			Replacement    string  `json:"replacement"`

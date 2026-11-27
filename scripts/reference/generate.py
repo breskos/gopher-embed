@@ -11,6 +11,7 @@ Usage (from the repository root):
     python3 scripts/reference/generate.py tinymodel        # testdata/tinymodel (no download)
     python3 scripts/reference/generate.py tokenize         # testdata/reference/tokenize (downloads tokenizers)
     python3 scripts/reference/generate.py embed            # testdata/reference/embed (downloads models)
+    python3 scripts/reference/generate.py loaders          # vocab.txt / SentencePiece / GPT-2 references
 
 Formats are described in docs/adr/006-reference-data.md.
 """
@@ -159,10 +160,11 @@ def pair_rows(tok):
         tok.enable_truncation(max_length=8)
         rows.append(enc_row(tok.encode(tr["query"]), id=tr["id"] + "/single/8"))
     tok.no_truncation()
-    pad_id = tok.token_to_id("<pad>")
-    pad_token = "<pad>"
-    if pad_id is None:
-        pad_id, pad_token = tok.token_to_id("[PAD]"), "[PAD]"
+    pad_id, pad_token = None, None
+    for cand in ("<pad>", "[PAD]", "<|endoftext|>"):
+        if tok.token_to_id(cand) is not None:
+            pad_id, pad_token = tok.token_to_id(cand), cand
+            break
     tok.enable_padding(pad_id=pad_id, pad_token=pad_token)
     for i, enc in enumerate(tok.encode_batch(texts[:6])):
         rows.append(enc_row(enc, id="batch/%d" % i))
@@ -193,7 +195,139 @@ def component_configs():
         "roberta-added": dict(uni, added_tokens=specials,
                               post_processor={"type": "RobertaProcessing", "sep": ["</s>", 2], "cls": ["<s>", 0], "trim_offsets": False, "add_prefix_space": False}),
     }
-    return {name: (json.dumps(cfg, ensure_ascii=False), Tokenizer.from_str(json.dumps(cfg))) for name, cfg in configs.items()}
+    out = {name: (json.dumps(cfg, ensure_ascii=False), Tokenizer.from_str(json.dumps(cfg))) for name, cfg in configs.items()}
+    for name, tok in bpe_configs().items():
+        out[name] = (tok.to_str(), tok)
+    return out
+
+
+def bytes_to_unicode():
+    """GPT-2's byte alphabet, ordered by byte value."""
+    bs = list(range(ord("!"), ord("~") + 1)) + list(range(0xA1, 0xAD)) + list(range(0xAE, 0x100))
+    cs = bs[:]
+    n = 0
+    for b in range(256):
+        if b not in bs:
+            bs.append(b)
+            cs.append(256 + n)
+            n += 1
+    return [chr(c) for _, c in sorted(zip(bs, cs))]
+
+
+def learn_bpe(words, n_merges, prefix=""):
+    """Learn BPE merges deterministically: the most frequent pair wins, ties
+    go to the smallest pair. words maps symbol tuples to counts."""
+    from collections import Counter
+
+    words = dict(words)
+    merges = []
+    for _ in range(n_merges):
+        pairs = Counter()
+        for w, n in words.items():
+            for a, b in zip(w, w[1:]):
+                pairs[(a, b)] += n
+        if not pairs:
+            break
+        (a, b), _ = sorted(pairs.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+        new = a + b[len(prefix):]
+        merges.append((a, b, new))
+        merged = {}
+        for w, n in words.items():
+            out, i = [], 0
+            while i < len(w):
+                if i + 1 < len(w) and w[i] == a and w[i + 1] == b:
+                    out.append(new)
+                    i += 2
+                else:
+                    out.append(w[i])
+                    i += 1
+            merged[tuple(out)] = merged.get(tuple(out), 0) + n
+        words = merged
+    return merges
+
+
+def bpe_configs():
+    """Synthetic BPE tokenizers (TOK-014): byte-level like GPT-2 and RoBERTa,
+    with prefix/suffix and unknown tokens, and with byte fallback."""
+    from collections import Counter
+    from tokenizers import AddedToken, Tokenizer, decoders, models, normalizers, pre_tokenizers, processors
+
+    texts = training_texts()
+    configs = {}
+
+    def vocab_of(base, merges):
+        toks = list(dict.fromkeys(base + [m[2] for m in merges]))
+        return {t: i for i, t in enumerate(toks)}
+
+    # Byte-level, GPT-2 style.
+    pre = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    words = Counter(tuple(w) for t in texts for w, _ in pre.pre_tokenize_str(t))
+    merges = learn_bpe(words, 400)
+    alphabet = bytes_to_unicode()
+    tok = Tokenizer(models.BPE(vocab=vocab_of(alphabet, merges), merges=[(a, b) for a, b, _ in merges]))
+    tok.pre_tokenizer = pre
+    tok.decoder = decoders.ByteLevel()
+    tok.post_processor = processors.ByteLevel(trim_offsets=True)
+    tok.add_special_tokens(["<|endoftext|>"])
+    configs["bpe-gpt2"] = tok
+
+    # Byte-level, RoBERTa style: prefix space, <s> </s>, <mask> with lstrip.
+    pre = pre_tokenizers.ByteLevel(add_prefix_space=True)
+    words = Counter(tuple(w) for t in texts for w, _ in pre.pre_tokenize_str(t))
+    merges = learn_bpe(words, 300)
+    ids = vocab_of(["<s>", "<pad>", "</s>", "<unk>"] + alphabet, merges)
+    ids["<mask>"] = len(ids)
+    tok = Tokenizer(models.BPE(vocab=ids, merges=[(a, b) for a, b, _ in merges]))
+    tok.normalizer = normalizers.NFC()
+    tok.pre_tokenizer = pre
+    tok.decoder = decoders.ByteLevel()
+    tok.post_processor = processors.RobertaProcessing(("</s>", ids["</s>"]), ("<s>", ids["<s>"]), trim_offsets=True, add_prefix_space=True)
+    tok.add_special_tokens(["<s>", "<pad>", "</s>", "<unk>", AddedToken("<mask>", lstrip=True)])
+    configs["bpe-roberta"] = tok
+
+    # Characters with ## prefix and </w> suffix, unknown characters fused.
+    pre = pre_tokenizers.WhitespaceSplit()
+    norm = normalizers.Lowercase()
+    raw = Counter(w for t in texts for w, _ in pre.pre_tokenize_str(norm.normalize_str(t)))
+    chars = Counter(c for w, n in raw.items() for c in w for _ in range(n))
+    keep = set(ranked(chars, 40))
+
+    def symbols(w):
+        out = []
+        for i, c in enumerate(w):
+            sym = ("##" if i else "") + c + ("</w>" if i == len(w) - 1 else "")
+            out.append(sym)
+        return tuple(out)
+
+    words = Counter()
+    for w, n in raw.items():
+        if all(c in keep for c in w):
+            words[symbols(w)] += n
+    base = ["[UNK]"] + sorted({s for w in words for s in w})
+    merges = learn_bpe(words, 250, prefix="##")
+    tok = Tokenizer(models.BPE(vocab=vocab_of(base, merges), merges=[(a, b) for a, b, _ in merges], unk_token="[UNK]",
+                               continuing_subword_prefix="##", end_of_word_suffix="</w>", fuse_unk=True))
+    tok.normalizer = norm
+    tok.pre_tokenizer = pre
+    configs["bpe-suffix"] = tok
+
+    # Metaspace with byte fallback for rare characters (Llama style).
+    pre = pre_tokenizers.Metaspace(replacement="\u2581", prepend_scheme="always", split=True)
+    raw = Counter(w for t in texts for w, _ in pre.pre_tokenize_str(t))
+    chars = Counter(c for w, n in raw.items() for c in w for _ in range(n))
+    keep = set(ranked(chars, 50))
+    words = Counter()
+    for w, n in raw.items():
+        if all(c in keep for c in w):
+            words[tuple(w)] += n
+    base = ["<unk>", "<s>", "</s>"] + ["<0x%02X>" % b for b in range(256)] + sorted(keep)
+    merges = learn_bpe(words, 250)
+    tok = Tokenizer(models.BPE(vocab=vocab_of(base, merges), merges=[(a, b) for a, b, _ in merges], unk_token="<unk>",
+                               fuse_unk=True, byte_fallback=True, ignore_merges=True))
+    tok.pre_tokenizer = pre
+    tok.decoder = decoders.Metaspace(replacement="\u2581", prepend_scheme="always", split=True)
+    configs["bpe-fallback"] = tok
+    return configs
 
 
 def cmd_tokenize(args):
@@ -217,7 +351,8 @@ def cmd_tokenize(args):
         write_jsonl_gz(os.path.join(out, "tiny-" + name + ".jsonl.gz"), meta, tokenize_rows(tok))
         write_jsonl_gz(os.path.join(out, "tiny-" + name + ".pairs.jsonl.gz"), meta, pair_rows(tok))
         print("wrote tiny", name)
-    extra = ["Hallo <unk> Welt", "<s>Hallo</s>", "a<unk>b", "  <unk>  ", "İstanbul ǅemal Ⅻ ﬁx"]
+    extra = ["Hallo <unk> Welt", "<s>Hallo</s>", "a<unk>b", "  <unk>  ", "İstanbul ǅemal Ⅻ ﬁx",
+             "It's   we'll\n\n they've 42x  ½ 😀\t", "Hallo <mask> Welt <|endoftext|>", "'re'S 'll ' d"]
     comp_dir = os.path.join(ROOT, "testdata", "reference", "tokenize", "components")
     for name, (cfg, tok) in component_configs().items():
         os.makedirs(comp_dir, exist_ok=True)
@@ -232,6 +367,82 @@ def cmd_tokenize(args):
         meta = {"model": "component-" + name, "offset_unit": "codepoint", "versions": versions()}
         write_jsonl_gz(os.path.join(comp_dir, name + ".jsonl.gz"), meta, rows)
         print("wrote component", name)
+
+
+# --- loaders (TOK-002) and GPT-2 (TOK-014) ------------------------------------
+
+GPT2 = {"repo": "openai-community/gpt2", "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e"}
+
+
+def tiny_spm_proto(charsmap):
+    """A SentencePiece model in the XLM-R layout (<unk> <s> </s> first) with
+    the pieces of the tiny Unigram tokenizer."""
+    from sentencepiece import sentencepiece_model_pb2 as pb
+
+    uni = json.load(open(os.path.join(ROOT, "testdata", "tinymodel", "unigram", "tokenizer.json"), encoding="utf-8"))
+    m = pb.ModelProto()
+    for piece, typ in (("<unk>", 2), ("<s>", 3), ("</s>", 3)):
+        p = m.pieces.add()
+        p.piece, p.score, p.type = piece, 0.0, typ
+    for piece, score in uni["model"]["vocab"][4:]:
+        if "\x00" in piece:
+            continue  # SentencePiece stores pieces as C strings
+        p = m.pieces.add()
+        p.piece, p.score, p.type = piece, score, 1
+    m.trainer_spec.model_type = 1
+    m.trainer_spec.unk_id, m.trainer_spec.bos_id, m.trainer_spec.eos_id, m.trainer_spec.pad_id = 0, 1, 2, -1
+    m.normalizer_spec.name = "nmt_nfkc"
+    m.normalizer_spec.precompiled_charsmap = charsmap
+    m.normalizer_spec.add_dummy_prefix = True
+    m.normalizer_spec.remove_extra_whitespaces = True
+    m.normalizer_spec.escape_whitespaces = True
+    return m.SerializeToString()
+
+
+def cmd_loaders(args):
+    """References for tokenizers built from vocab.txt and
+    sentencepiece.bpe.model (TOK-002) and for GPT-2's byte-level BPE."""
+    from huggingface_hub import hf_hub_download
+    from sentencepiece import sentencepiece_model_pb2 as pb
+    from tokenizers import Tokenizer
+    from transformers import BertTokenizerFast, XLMRobertaTokenizerFast
+
+    out = os.path.join(ROOT, "testdata", "reference", "tokenize")
+    tiny = os.path.join(ROOT, "testdata", "tinymodel")
+
+    def write(slug, tok, pairs=True, model=None):
+        meta = {"model": model or slug, "offset_unit": "codepoint", "versions": versions()}
+        write_jsonl_gz(os.path.join(out, slug + ".jsonl.gz"), meta, tokenize_rows(tok))
+        if pairs:
+            write_jsonl_gz(os.path.join(out, slug + ".pairs.jsonl.gz"), meta, pair_rows(tok))
+        print("wrote", slug)
+
+    # vocab.txt of the tiny WordPiece tokenizer, cased via tokenizer_config.json.
+    wp = json.load(open(os.path.join(tiny, "wordpiece", "tokenizer.json"), encoding="utf-8"))
+    vocab = sorted(wp["model"]["vocab"].items(), key=lambda kv: kv[1])
+    vdir = os.path.join(tiny, "vocab")
+    os.makedirs(vdir, exist_ok=True)
+    with open(os.path.join(vdir, "vocab.txt"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("".join(t + "\n" for t, _ in vocab))
+    write_json(os.path.join(vdir, "tokenizer_config.json"), {"do_lower_case": False, "tokenizer_class": "BertTokenizer"})
+    write("tiny-vocab", BertTokenizerFast.from_pretrained(vdir).backend_tokenizer)
+    write("tiny-vocab-lower", BertTokenizerFast(vocab_file=os.path.join(vdir, "vocab.txt")).backend_tokenizer, pairs=False)
+
+    # sentencepiece.bpe.model: the real one of multilingual-e5-small and a
+    # tiny one with the same charsmap.
+    e5 = MODELS["multilingual-e5-small"]
+    spm = hf_hub_download(e5["repo"], "sentencepiece.bpe.model", revision=e5["revision"])
+    write("multilingual-e5-small.spm", XLMRobertaTokenizerFast(vocab_file=spm).backend_tokenizer, model=e5["repo"])
+    real = pb.ModelProto()
+    real.ParseFromString(open(spm, "rb").read())
+    sdir = os.path.join(tiny, "spm")
+    os.makedirs(sdir, exist_ok=True)
+    with open(os.path.join(sdir, "sentencepiece.bpe.model"), "wb") as f:
+        f.write(tiny_spm_proto(real.normalizer_spec.precompiled_charsmap))
+    write("tiny-spm", XLMRobertaTokenizerFast(vocab_file=os.path.join(sdir, "sentencepiece.bpe.model")).backend_tokenizer)
+
+    tok = Tokenizer.from_pretrained(GPT2["repo"], revision=GPT2["revision"])
+    write("gpt2", tok, model=GPT2["repo"])
 
 
 # --- embed -------------------------------------------------------------------
@@ -595,10 +806,11 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("tinymodel", help="create the tiny test model and its reference values")
     sub.add_parser("tokenize", help="tokenizer references for candidate and tiny tokenizers")
+    sub.add_parser("loaders", help="references for vocab.txt, sentencepiece.bpe.model and GPT-2 (downloads)")
     sub.add_parser("embed", help="embedding references for candidate models")
     sub.add_parser("compat", help="character tables of tokenizers for package tokenize")
     args = p.parse_args()
-    {"tinymodel": cmd_tinymodel, "tokenize": cmd_tokenize, "embed": cmd_embed, "compat": cmd_compat}[args.cmd](args)
+    {"tinymodel": cmd_tinymodel, "tokenize": cmd_tokenize, "embed": cmd_embed, "compat": cmd_compat, "loaders": cmd_loaders}[args.cmd](args)
 
 
 if __name__ == "__main__":

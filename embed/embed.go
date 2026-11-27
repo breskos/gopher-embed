@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"path/filepath"
 	"sort"
 	"time"
 
@@ -106,8 +105,9 @@ func WithWorkers(n int) Option { return func(o *options) { o.workers = n } }
 // pass, which bounds memory; default 8192.
 func WithMaxBatchTokens(n int) Option { return func(o *options) { o.maxBatch = n } }
 
-// Load reads a model package: weights, config.json, tokenizer.json, the
-// sentence-transformers files and manifest.json. Checksums of all files are
+// Load reads a model package: weights, config.json, the tokenizer
+// (tokenizer.json, or sentencepiece.bpe.model or vocab.txt, see
+// tokenize.LoadDir), the sentence-transformers files and manifest.json. Checksums of all files are
 // verified (API-012), and the manifest must agree with the model files.
 func Load(dir string, opts ...Option) (*Model, error) {
 	o := options{logger: slog.New(slog.DiscardHandler), maxBatch: 8192}
@@ -126,7 +126,7 @@ func Load(dir string, opts ...Option) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	tok, err := tokenize.Load(filepath.Join(dir, "tokenizer.json"))
+	tok, err := tokenize.LoadDir(dir)
 	if err != nil {
 		return nil, err
 	}
