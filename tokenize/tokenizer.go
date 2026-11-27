@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"unicode"
 )
 
 // Errors returned when loading a tokenizer. Callers match them with
@@ -236,12 +235,12 @@ func (t *Tokenizer) splitAdded(rs []rune) []segment {
 		}
 		start, end := i, i+bestLen
 		if best.LStrip {
-			for start > last && unicode.IsSpace(rs[start-1]) {
+			for start > last && isRustWhitespace(rs[start-1]) {
 				start--
 			}
 		}
 		if best.RStrip {
-			for end < len(rs) && unicode.IsSpace(rs[end]) {
+			for end < len(rs) && isRustWhitespace(rs[end]) {
 				end++
 			}
 		}
