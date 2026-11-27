@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.7)
+## v0.7 (2026-11-27)
 
 - `match.Gazetteer` (MAT-001 ff.): known names with types and variants,
   found in one pass (Aho-Corasick) with byte and rune offsets; case, ä/ae,
