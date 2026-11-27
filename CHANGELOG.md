@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.6.1)
+## v0.6.1 (2026-11-27)
 
 - `tokenize.LoadDir`: `tokenizer.json`, otherwise `sentencepiece.bpe.model`
   (XLM-R), otherwise `vocab.txt` with `tokenizer_config.json`, each exactly
