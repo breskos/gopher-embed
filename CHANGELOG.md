@@ -3,7 +3,17 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.5)
+## Unreleased (v0.6)
+
+- `pick` (SEL-001 ff.): `Scorer` combines relevance, recency (half-life in
+  simulation time) and importance with weights, min-max or fixed scaling,
+  and explains every score; `MMR`; `RemoveDuplicates` keeping the higher
+  score, the more important or the newer entry; `Fill` with token-budget
+  pots and carry-over, output by score or chronological; semantic `Cache`
+  with scope, threshold, LRU, maximum age and hit/savings counters.
+- Guide `docs/guide-retrieval.md`: model, index, search, selection, cache.
+
+## v0.5
 
 - `index`: vector index with namespaces, typed metadata (string, int,
   float, time, bool, tags), filter expressions applied during the search,
@@ -11,8 +21,8 @@ before v1.0.0 minor versions may break the API (NFA-042).
   int8 storage with optional rescoring, deletion marks and compaction,
   namespace delete/copy/rename (IDX-001 ff., ADR-014).
 - Persistence to a directory with one file per namespace (default, OFE-05
-  decided; only changed namespaces are written) or to one file, atomic, deterministic, checksummed,
-  fuzz-tested; model ID checked on load (LP-5).
+  decided; only changed namespaces are written) or to one file, atomic,
+  deterministic, checksummed, fuzz-tested; model ID checked on load (LP-5).
 - `index.Rebuild` from documents and an encoder; `embed.Model` gained
   `EmbedDocuments`.
 - CLI: `index`, `search`, `inspect`.

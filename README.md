@@ -14,7 +14,9 @@ Early development. Implemented and tested: `vec`, kernels and file container (v0
 sentence-transformers within 1e-6 for multilingual-e5-small and paraphrase-multilingual-MiniLM-L12-v2.
 int8 packages (`gopher-embed quantize`, v0.4) need 137 MB instead of 471 MB at the same quality.
 The vector index (`index`, v0.5) keeps one namespace per character, filters by metadata during the
-search and saves atomically. Selection, matching and summarization are placeholders.
+search and saves atomically. `pick` (v0.6) scores, deduplicates and diversifies candidates, fits them
+into token budgets and caches LLM results semantically; see
+[`docs/guide-retrieval.md`](docs/guide-retrieval.md). Matching and summarization follow.
 
 ## Quick start
 
