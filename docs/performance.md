@@ -124,6 +124,16 @@ with first and last name as variants, places), a sentence of 30 words.
 | `Gazetteer.Add` of all 1,000 entries | 5 ms | |
 | `Extractor.Extract`, sentence with date, time, phone and amount | 21 µs | 128 |
 
+## Sentences, groups and summaries (v0.8)
+
+`go test -run '^$' -bench . ./summarize/`, Apple M1.
+
+| | time | allocations |
+|---|---|---|
+| `Splitter.Split`, 8 KB text | 132 µs (44 MB/s) | 58 |
+| `Group`, Average linkage, 200 vectors × 384 | 29 ms | 1,014 |
+| `Summarize`, 200 items × 384, 5 items, MMR | 41 ms | 539 |
+
 ## Not measured yet
 
 HNSW search (IDX-050, v0.9).
