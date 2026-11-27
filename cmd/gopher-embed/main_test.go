@@ -62,21 +62,35 @@ func TestRun(t *testing.T) {
 func fakeHub(t *testing.T, repo, sha string) *httptest.Server {
 	t.Helper()
 	src := filepath.Join(testcorpus.TinyModelDir(), "wordpiece")
-	files := []string{"config.json", "model.safetensors", "tokenizer.json", "modules.json", "sentence_bert_config.json", "1_Pooling/config.json"}
+	files := map[string]string{}
+	for _, f := range []string{"config.json", "model.safetensors", "tokenizer.json", "modules.json", "sentence_bert_config.json", "1_Pooling/config.json"} {
+		files[f] = filepath.Join(src, filepath.FromSlash(f))
+	}
+	return fakeHubFiles(t, repo, sha, files)
+}
+
+// fakeHubFiles serves the given files (name → local path).
+func fakeHubFiles(t *testing.T, repo, sha string, files map[string]string) *httptest.Server {
+	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/models/"+repo+"/revision/main", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("User-Agent"), "gopher-embed/") {
 			t.Errorf("User-Agent %q", r.Header.Get("User-Agent"))
 		}
 		var sib []map[string]string
-		for _, f := range files {
+		for f := range files {
 			sib = append(sib, map[string]string{"rfilename": f})
 		}
 		json.NewEncoder(w).Encode(map[string]any{"sha": sha, "siblings": sib, "cardData": map[string]any{"license": "mit"}})
 	})
 	mux.HandleFunc("/"+repo+"/resolve/"+sha+"/", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/"+repo+"/resolve/"+sha+"/")
-		http.ServeFile(w, r, filepath.Join(src, filepath.FromSlash(name)))
+		p, ok := files[name]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		http.ServeFile(w, r, p)
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -186,6 +200,64 @@ func TestFetchErrors(t *testing.T) {
 	}
 	if code, _, errOut := runCLI(t, "", getenv, "fetch", "-out", t.TempDir()+"/x", "acme/other"); code != 1 || !strings.Contains(errOut, "404") {
 		t.Errorf("unknown repo: %d %s", code, errOut)
+	}
+}
+
+// TOK-002: a model without tokenizer.json is fetched with vocab.txt and
+// tokenizer_config.json and embeds like the original.
+func TestFetchVocabTxt(t *testing.T) {
+	const repo, sha = "acme/bert-tiny", "fedcba9876543210"
+	src := filepath.Join(testcorpus.TinyModelDir(), "wordpiece")
+	files := map[string]string{
+		"vocab.txt":             filepath.Join(testcorpus.TinyModelDir(), "vocab", "vocab.txt"),
+		"tokenizer_config.json": filepath.Join(testcorpus.TinyModelDir(), "vocab", "tokenizer_config.json"),
+	}
+	for _, f := range []string{"config.json", "model.safetensors", "modules.json", "sentence_bert_config.json", "1_Pooling/config.json"} {
+		files[f] = filepath.Join(src, filepath.FromSlash(f))
+	}
+	srv := fakeHubFiles(t, repo, sha, files)
+	getenv := func(k string) string {
+		if k == "GOPHER_EMBED_HF_ENDPOINT" {
+			return srv.URL
+		}
+		return ""
+	}
+	dir := filepath.Join(t.TempDir(), "pkg")
+	if code, _, errOut := runCLI(t, "", getenv, "fetch", "-out", dir, repo); code != 0 {
+		t.Fatalf("fetch: %d %s", code, errOut)
+	}
+	m, err := embed.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := embed.Load(src)
+	if err != nil {
+		t.Skipf("reference package: %v", err)
+	}
+	a, err := m.EmbedOne(context.Background(), "Lea trinkt Kaffee im Café Krone.", embed.Passage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := ref.EmbedOne(context.Background(), "Lea trinkt Kaffee im Café Krone.", embed.Passage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			t.Fatalf("vocab.txt package embeds differently at %d: %v vs %v", i, a[i], b[i])
+		}
+	}
+
+	delete(files, "vocab.txt")
+	srv2 := fakeHubFiles(t, repo, sha, files)
+	getenv2 := func(k string) string {
+		if k == "GOPHER_EMBED_HF_ENDPOINT" {
+			return srv2.URL
+		}
+		return ""
+	}
+	if code, _, errOut := runCLI(t, "", getenv2, "fetch", "-out", t.TempDir()+"/x", repo); code != 1 || !strings.Contains(errOut, "no tokenizer") {
+		t.Errorf("fetch without tokenizer: %d %s", code, errOut)
 	}
 }
 

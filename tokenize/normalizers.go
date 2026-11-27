@@ -73,6 +73,22 @@ func parseNormalizer(raw json.RawMessage) (normalizer, error) {
 			return nil, err
 		}
 		return newPrecompiled(v.Charsmap)
+	case "Strip":
+		v := struct {
+			Left  *bool `json:"strip_left"`
+			Right *bool `json:"strip_right"`
+		}{}
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, err
+		}
+		st := stripNormalizer{left: true, right: true}
+		if v.Left != nil {
+			st.left = *v.Left
+		}
+		if v.Right != nil {
+			st.right = *v.Right
+		}
+		return st, nil
 	case "Replace":
 		var v struct {
 			Pattern pattern `json:"pattern"`
@@ -117,6 +133,30 @@ type stripAccents struct{}
 
 func (stripAccents) normalize(n *normString) {
 	n.filter(func(r rune) bool { return !isMark(r) })
+}
+
+// stripNormalizer removes white space (char::is_whitespace) at the start
+// and/or end (Strip). The kept runes keep their alignment, as in
+// NormalizedString::lrstrip.
+type stripNormalizer struct{ left, right bool }
+
+func (st stripNormalizer) normalize(n *normString) {
+	lead, trail := 0, 0
+	if st.left {
+		for lead < len(n.runes) && isRustWhitespace(n.runes[lead]) {
+			lead++
+		}
+	}
+	if st.right {
+		for trail < len(n.runes)-lead && isRustWhitespace(n.runes[len(n.runes)-1-trail]) {
+			trail++
+		}
+	}
+	if lead == 0 && trail == 0 {
+		return
+	}
+	n.runes = n.runes[lead : len(n.runes)-trail]
+	n.align = n.align[lead : len(n.align)-trail]
 }
 
 type prependNormalizer []rune

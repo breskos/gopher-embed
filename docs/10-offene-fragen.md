@@ -11,4 +11,4 @@ Diese Punkte sind nicht entschieden. Nicht stillschweigend festlegen: nachfragen
 | OFE-05 | Indexformat | **Entschieden [E] 2026-11-27: Verzeichnis mit einer Datei pro Namespace (pro Figur) als Standard.** Eine Datei pro Index bleibt wählbar (ADR-014). |
 | OFE-06 | Embedding-Dimension kürzen | Matryoshka-Kürzung für Modelle, die es unterstützen (kleinerer Index) |
 | OFE-07 | Gemeinsames Repo mit gopher-learn | eigenständig (Stand) oder später ein gemeinsames Dach-Repo |
-| OFE-08 | Weitere Sprachen für Satzzerlegung und Muster | nur Deutsch und Englisch oder mehr |
+| OFE-08 | Weitere Sprachen für Satzzerlegung und Muster | **Entschieden [E] 2026-11-27: Deutsch und Englisch.** Die Sprachregeln liegen als austauschbare Tabelle vor, weitere Sprachen lassen sich später ergänzen. |

@@ -39,7 +39,13 @@ type weights struct {
 	position, tokenType []float32
 	embLnG, embLnB      []float32
 	layers              []layer
+	// mapped is set when the slices point into a memory-mapped model.gemb;
+	// the mapping is released when the last copy of weights that
+	// references it is unreachable.
+	mapped *mapping
 }
+
+type mapping struct{ _ int }
 
 // optionalTensors exist in real checkpoints but are not used for sentence
 // embeddings.

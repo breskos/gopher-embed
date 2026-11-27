@@ -93,6 +93,24 @@ more cores, which raises throughput further.
 | same with a filter on half the entries | 0.32 ms | 0.29 ms | |
 | load 100 000 × 384 | 196 ms | 126 ms | < 200 ms |
 
+## Memory reuse and mapping (v0.6.1)
+
+ADR-016. Measured on the same M1 under load from other processes, so only
+the ratios are meaningful; latency and throughput did not change within
+noise (A/B against v0.6).
+
+| | before | after |
+|---|---|---|
+| e5 int8 load (`model.gemb`) | 70–93 ms (read, copied) | 29 ms (memory-mapped) |
+| Go heap after loading e5 int8 | 114 MB | 1 MB (weights in the page cache) |
+| bytes per `Embed`, 32 sentences | 9.2 MB | 0.6 MB |
+| bytes per `Embed`, one sentence | 265 KB | 72 KB |
+| allocations per `Encode`, e5, short sentence | 139 | 76 |
+
+In steady state the encoder allocates only its result and a constant
+amount for goroutines; index search allocates the same for 8,192 and
+163,840 entries (NFA-013). Both are checked by tests.
+
 ## Not measured yet
 
 HNSW search (IDX-050, v0.9), name matching (MAT-032).

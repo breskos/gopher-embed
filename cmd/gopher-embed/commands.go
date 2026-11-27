@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/breskos/gopher-embed/embed"
+	"github.com/breskos/gopher-embed/tokenize"
 )
 
 func newFlagSet(name string, e env, usage string) *flag.FlagSet {
@@ -72,10 +73,12 @@ func nullIfEmpty(p map[string]string) map[string]string {
 
 // --- fetch --------------------------------------------------------------
 
-// Files of a model package. The first three are required.
+// Files of a model package: all required files, the first available
+// tokenizer file (TOK-002) and the optional files that exist.
 var (
-	requiredFiles = []string{"config.json", "model.safetensors", "tokenizer.json"}
-	optionalFiles = []string{
+	requiredFiles  = []string{"config.json", "model.safetensors"}
+	tokenizerFiles = []string{tokenize.TokenizerJSON, tokenize.SentencePiece, tokenize.VocabTxt}
+	optionalFiles  = []string{
 		"modules.json", "sentence_bert_config.json", "config_sentence_transformers.json",
 		"1_Pooling/config.json", "LICENSE",
 	}
@@ -143,13 +146,27 @@ func cmdFetch(ctx context.Context, args []string, e env) error {
 	}
 	for _, f := range requiredFiles {
 		if !available[f] {
-			return fmt.Errorf("%s has no %s; only safetensors models with tokenizer.json are supported", repo, f)
+			return fmt.Errorf("%s has no %s; only safetensors models are supported", repo, f)
 		}
+	}
+	files := append([]string(nil), requiredFiles...)
+	for _, f := range tokenizerFiles {
+		if available[f] {
+			files = append(files, f)
+			if f == tokenize.VocabTxt {
+				// do_lower_case and the special tokens of a BERT vocabulary
+				files = append(files, tokenize.TokenizerConfig)
+			}
+			break
+		}
+	}
+	if len(files) == len(requiredFiles) {
+		return fmt.Errorf("%s has no tokenizer (%s)", repo, strings.Join(tokenizerFiles, ", "))
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	for _, f := range append(append([]string(nil), requiredFiles...), optionalFiles...) {
+	for _, f := range append(files, optionalFiles...) {
 		if !available[f] {
 			continue
 		}

@@ -31,6 +31,8 @@ Prüfsumme), damit int8-Modelle schnell und klein geladen werden.
 
 **ENC-013 SOLL [V]** Speichersparendes Laden über Memory-Mapping, wo das Betriebssystem es erlaubt,
 mit Rückfall auf normales Lesen.
+*Umgesetzt in v0.6.1 (ADR-016):* `model.gemb` wird unter macOS, Linux und BSD eingeblendet, sonst
+gelesen; `encoder.WithoutMemoryMap()` erzwingt Lesen. Der Index wird noch gelesen (v0.9).
 
 ## Rechnung
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"runtime"
 	"sort"
 	"strconv"
 	"sync"
@@ -602,5 +603,41 @@ func BenchmarkSearch(b *testing.B) {
 				ix.Search(fq)
 			}
 		})
+	}
+}
+
+// NFA-013: a search allocates its result and a constant amount that
+// depends on K and the number of workers, not on the size of the index.
+func TestSearchAllocationsIndependentOfSize(t *testing.T) {
+	r := rand.New(rand.NewPCG(21, 22))
+	perCall := func(size int) float64 {
+		ix := newIndex(t, Options{Dim: 64})
+		es := make([]Entry, size)
+		for i := range es {
+			es[i] = Entry{ID: strconv.Itoa(i), Vector: randVec(r, 64)}
+		}
+		if err := ix.Upsert("n", es...); err != nil {
+			t.Fatal(err)
+		}
+		q := Query{Vector: randVec(r, 64), Namespaces: []string{"n"}, K: 10}
+		ix.Search(q)
+		var a, b runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&a)
+		const n = 20
+		for range n {
+			if _, err := ix.Search(q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		runtime.ReadMemStats(&b)
+		return float64(b.TotalAlloc-a.TotalAlloc) / n
+	}
+	small, large := perCall(parallelMin), perCall(20*parallelMin)
+	t.Logf("bytes per search: %d entries %.0f, %d entries %.0f", parallelMin, small, 20*parallelMin, large)
+	// Both sizes are searched in parallel chunks; the larger index must not
+	// allocate more.
+	if large > small+2048 {
+		t.Errorf("search allocates %.0f bytes for the 20× larger index, %.0f for the small one", large, small)
 	}
 }

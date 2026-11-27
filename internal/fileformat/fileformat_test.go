@@ -243,3 +243,36 @@ func TestDecodeFile(t *testing.T) {
 		t.Errorf("missing: %v", err)
 	}
 }
+
+// ENC-013: MapFile gives the same payload as DecodeFile and the same errors.
+func TestMapFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f")
+	payload := []byte("hello mapped world")
+	if err := WriteFileAtomic(path, 0o644, func(w io.Writer) error { return Encode(w, KindModel, 3, payload) }); err != nil {
+		t.Fatal(err)
+	}
+	hdr, got, unmap, err := MapFile(path, KindModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hdr.Version != 3 || string(got) != string(payload) {
+		t.Errorf("MapFile = %v %q", hdr, got)
+	}
+	if unmap != nil {
+		if err := unmap(); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, _, _, err := MapFile(path, KindIndex); !errors.Is(err, ErrWrongKind) {
+		t.Errorf("wrong kind: %v", err)
+	}
+	empty := filepath.Join(dir, "empty")
+	os.WriteFile(empty, nil, 0o644)
+	if _, _, _, err := MapFile(empty, KindModel); !errors.Is(err, ErrCorrupt) {
+		t.Errorf("empty file: %v", err)
+	}
+	if _, _, _, err := MapFile(filepath.Join(dir, "missing"), KindModel); err == nil {
+		t.Error("missing file: no error")
+	}
+}

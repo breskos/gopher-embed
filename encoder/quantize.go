@@ -8,6 +8,8 @@ import (
 	"io"
 	"math"
 	"path/filepath"
+	"runtime"
+	"unsafe"
 
 	"github.com/breskos/gopher-embed/internal/fileformat"
 )
@@ -194,11 +196,27 @@ func (m *Model) Save(path string) error {
 func align8(n int) int { return (n + 7) &^ 7 }
 
 // loadGemb reads model.gemb and checks it against the configuration from
-// config.json.
-func loadGemb(path string, cfg Config) (*weights, string, error) {
-	hdr, payload, err := fileformat.DecodeFile(path, fileformat.KindModel)
+// config.json. Tensors are views into the file contents, not copies: into
+// the memory-mapped file (ENC-013) if mmap is set and possible, else into
+// the buffer it was read into.
+func loadGemb(path string, cfg Config, mmap bool) (w *weights, quant string, err error) {
+	var hdr fileformat.Header
+	var payload []byte
+	var unmap func() error
+	if mmap {
+		hdr, payload, unmap, err = fileformat.MapFile(path, fileformat.KindModel)
+	} else {
+		hdr, payload, err = fileformat.DecodeFile(path, fileformat.KindModel)
+	}
 	if err != nil {
 		return nil, "", fmt.Errorf("%w: %s: %v", ErrCorruptFile, filepath.Base(path), err)
+	}
+	if unmap != nil {
+		defer func() {
+			if err != nil {
+				unmap()
+			}
+		}()
 	}
 	if hdr.Version != gembVersion {
 		return nil, "", fmt.Errorf("%w: model format version %d (supported: %d)", ErrCorruptFile, hdr.Version, gembVersion)
@@ -234,14 +252,12 @@ func loadGemb(path string, cfg Config) (*weights, string, error) {
 			problems = append(problems, name)
 			return nil
 		}
-		out := make([]float32, t.Len)
-		for k := range out {
-			v := math.Float32frombits(binary.LittleEndian.Uint32(data[t.Offset+4*k:]))
+		out := viewFloat32(data[t.Offset : t.Offset+4*t.Len])
+		for _, v := range out {
 			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
 				problems = append(problems, name+" (NaN/Inf)")
 				return nil
 			}
-			out[k] = v
 		}
 		return out
 	}
@@ -251,11 +267,7 @@ func loadGemb(path string, cfg Config) (*weights, string, error) {
 			problems = append(problems, name)
 			return nil
 		}
-		out := make([]int8, t.Len)
-		for k := range out {
-			out[k] = int8(data[t.Offset+k])
-		}
-		return out
+		return viewInt8(data[t.Offset : t.Offset+t.Len])
 	}
 	linearOf := func(name string, out, in int) linear {
 		l := linear{out: out, in: in}
@@ -269,7 +281,7 @@ func loadGemb(path string, cfg Config) (*weights, string, error) {
 		return l
 	}
 	H, I := cfg.Hidden, cfg.Intermediate
-	w := &weights{layers: make([]layer, cfg.Layers)}
+	w = &weights{layers: make([]layer, cfg.Layers)}
 	if _, ok := byName["embeddings.word.q"]; ok {
 		w.wordQ = i8("embeddings.word.q", cfg.VocabSize*H)
 		w.wordScale = f32("embeddings.word.scale", cfg.VocabSize)
@@ -296,5 +308,41 @@ func loadGemb(path string, cfg Config) (*weights, string, error) {
 	if len(problems) > 0 {
 		return nil, "", fmt.Errorf("%w: model.gemb: missing or invalid tensors %v", ErrCorruptFile, problems)
 	}
+	if unmap != nil {
+		w.mapped = &mapping{}
+		runtime.AddCleanup(w.mapped, func(f func() error) { f() }, unmap)
+	}
 	return w, meta.Quantization, nil
+}
+
+// littleEndian reports whether the host stores numbers little-endian, like
+// the file format, so float32 tensors can be used in place.
+var littleEndian = func() bool {
+	x := uint16(1)
+	return *(*byte)(unsafe.Pointer(&x)) == 1
+}()
+
+// viewFloat32 returns b as []float32 without copying if the host is
+// little-endian and b is aligned, else a decoded copy.
+func viewFloat32(b []byte) []float32 {
+	n := len(b) / 4
+	if n == 0 {
+		return []float32{}
+	}
+	if littleEndian && uintptr(unsafe.Pointer(&b[0]))%4 == 0 {
+		return unsafe.Slice((*float32)(unsafe.Pointer(&b[0])), n)
+	}
+	out := make([]float32, n)
+	for k := range out {
+		out[k] = math.Float32frombits(binary.LittleEndian.Uint32(b[4*k:]))
+	}
+	return out
+}
+
+// viewInt8 returns b as []int8 without copying.
+func viewInt8(b []byte) []int8 {
+	if len(b) == 0 {
+		return []int8{}
+	}
+	return unsafe.Slice((*int8)(unsafe.Pointer(&b[0])), len(b))
 }

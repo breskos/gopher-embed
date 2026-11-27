@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 
 	"github.com/breskos/gopher-embed/internal/kernels"
 )
@@ -15,12 +16,68 @@ type state struct {
 	all     [][]float32
 }
 
-// forward runs the transformer on packed inputs.
-func (m *Model) forward(ctx context.Context, inputs []Input, collect bool) (*state, error) {
+// workspace holds the buffers of one forward pass. Workspaces are reused
+// through Model.spaces, so a model that embeds again and again allocates
+// its working memory only once (NFA-013). A free list is used instead of
+// sync.Pool, which empties itself on garbage collection.
+type workspace struct {
+	st                   state
+	x, qkv, ctx, tmp, up []float32
+	pos                  []int
+	scores               []float32 // attention scores, one row per worker
+	acc                  []float64 // pooling sums
+}
+
+// grow returns s with length n, reusing its memory if it is large enough.
+func grow[T any](s []T, n int) []T {
+	if cap(s) < n {
+		return make([]T, n)
+	}
+	return s[:n]
+}
+
+// spaces is a bounded free list of workspaces.
+type spaces struct {
+	mu   sync.Mutex
+	free []*workspace
+}
+
+func (m *Model) getWorkspace() *workspace {
+	s := m.spaces
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if n := len(s.free); n > 0 {
+		w := s.free[n-1]
+		s.free = s.free[:n-1]
+		return w
+	}
+	return &workspace{}
+}
+
+// putWorkspace returns ws for reuse. At most one workspace per worker is
+// kept, and very large ones (a batch far above the usual size) are dropped
+// so that one outlier does not pin memory.
+func (m *Model) putWorkspace(ws *workspace) {
+	const maxKeep = 16 << 20 // floats, 64 MB
+	if cap(ws.up) > maxKeep {
+		return
+	}
+	ws.st = state{offsets: ws.st.offsets[:0]}
+	s := m.spaces
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.free) < m.workerCount() {
+		s.free = append(s.free, ws)
+	}
+}
+
+// forward runs the transformer on packed inputs. The returned state lives
+// in ws and is valid until ws is reused.
+func (m *Model) forward(ctx context.Context, ws *workspace, inputs []Input, collect bool) (*state, error) {
 	c := m.cfg
 	H := c.Hidden
 	n := 0
-	offsets := make([]int, len(inputs))
+	offsets := grow(ws.st.offsets, len(inputs))
 	for i, in := range inputs {
 		if len(in.IDs) == 0 {
 			return nil, fmt.Errorf("%w: input %d has no tokens", ErrInput, i)
@@ -34,7 +91,8 @@ func (m *Model) forward(ctx context.Context, inputs []Input, collect bool) (*sta
 		offsets[i] = n
 		n += len(in.IDs)
 	}
-	st := &state{offsets: offsets}
+	ws.st = state{offsets: offsets}
+	st := &ws.st
 	if n == 0 {
 		return st, nil
 	}
@@ -42,9 +100,11 @@ func (m *Model) forward(ctx context.Context, inputs []Input, collect bool) (*sta
 
 	// Embeddings: (word + token type) + position, then LayerNorm, in the
 	// order of the PyTorch implementation.
-	x := make([]float32, n*H)
+	ws.x = grow(ws.x, n*H)
+	x := ws.x
 	for i, in := range inputs {
-		pos := m.positionIDs(in.IDs)
+		ws.pos = m.positionIDs(ws.pos, in.IDs)
+		pos := ws.pos
 		for t, id := range in.IDs {
 			if id < 0 || id >= c.VocabSize {
 				return nil, fmt.Errorf("%w: input %d token %d has id %d outside the vocabulary", ErrInput, i, t, id)
@@ -78,17 +138,15 @@ func (m *Model) forward(ctx context.Context, inputs []Input, collect bool) (*sta
 	}
 
 	I := c.Intermediate
-	qkv := make([]float32, n*3*H)
-	ctxBuf := make([]float32, n*H)
-	tmp := make([]float32, n*H)
-	up := make([]float32, n*I)
+	ws.qkv, ws.ctx, ws.tmp, ws.up = grow(ws.qkv, n*3*H), grow(ws.ctx, n*H), grow(ws.tmp, n*H), grow(ws.up, n*I)
+	qkv, ctxBuf, tmp, up := ws.qkv, ws.ctx, ws.tmp, ws.up
 	for li := range c.Layers {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		l := &m.w.layers[li]
 		l.qkv.apply(qkv, x, n, workers)
-		m.attention(ctxBuf, qkv, inputs, offsets, workers)
+		m.attention(ws, ctxBuf, qkv, inputs, offsets, workers)
 		l.attnOut.apply(tmp, ctxBuf, n, workers)
 		residualNorm(x, tmp, l.ln1G, l.ln1B, H, c.LayerNormEps, workers)
 
@@ -106,11 +164,11 @@ func (m *Model) forward(ctx context.Context, inputs []Input, collect bool) (*sta
 	return st, nil
 }
 
-// positionIDs returns the position of every token. BERT counts from 0.
-// XLM-R counts non-padding tokens from padding_idx + 1 and gives padding
+// positionIDs returns the position of every token in buf. BERT counts from
+// 0. XLM-R counts non-padding tokens from padding_idx + 1 and gives padding
 // tokens padding_idx (create_position_ids_from_input_ids).
-func (m *Model) positionIDs(ids []int) []int {
-	pos := make([]int, len(ids))
+func (m *Model) positionIDs(buf, ids []int) []int {
+	pos := grow(buf, len(ids))
 	if m.cfg.Architecture != XLMRoberta {
 		for i := range pos {
 			pos[i] = i
@@ -222,33 +280,30 @@ func activate(x []float32, a Activation) {
 // independently and writes the concatenated heads to out ([N, H]). qkv is
 // [N, 3H] with query, key and value side by side. Each (input, head) pair is
 // computed by one goroutine, so the result does not depend on scheduling.
-func (m *Model) attention(out, qkv []float32, inputs []Input, offsets []int, workers int) {
+func (m *Model) attention(ws *workspace, out, qkv []float32, inputs []Input, offsets []int, workers int) {
 	H := m.cfg.Hidden
 	heads := m.cfg.Heads
 	dh := H / heads
 	scale := float32(1 / math.Sqrt(float64(dh)))
-	type job struct{ input, head int }
-	jobs := make(chan job, len(inputs)*heads)
-	for i := range inputs {
-		for h := range heads {
-			jobs <- job{i, h}
-		}
+	jobs := len(inputs) * heads
+	maxL := 0
+	for _, in := range inputs {
+		maxL = max(maxL, len(in.IDs))
 	}
-	close(jobs)
-	var wg sync.WaitGroup
-	for range min(workers, len(inputs)*heads) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			var scores []float32
-			for jb := range jobs {
-				L := len(inputs[jb.input].IDs)
-				o := offsets[jb.input]
-				if cap(scores) < L {
-					scores = make([]float32, L)
-				}
-				scores = scores[:L]
-				qo, ko, vo := jb.head*dh, H+jb.head*dh, 2*H+jb.head*dh
+	workers = min(workers, jobs)
+	ws.scores = grow(ws.scores, workers*maxL)
+	run := func(w int, next *atomic.Int64) {
+		for {
+			j := int(next.Add(1) - 1)
+			if j >= jobs {
+				return
+			}
+			input, head := j/heads, j%heads
+			{
+				L := len(inputs[input].IDs)
+				o := offsets[input]
+				scores := ws.scores[w*maxL : w*maxL+L]
+				qo, ko, vo := head*dh, H+head*dh, 2*H+head*dh
 				for i := range L {
 					q := qkv[(o+i)*3*H+qo : (o+i)*3*H+qo+dh]
 					maxS := float32(math.Inf(-1))
@@ -276,16 +331,28 @@ func (m *Model) attention(out, qkv []float32, inputs []Input, offsets []int, wor
 					}
 				}
 			}
+		}
+	}
+	var next atomic.Int64
+	if workers <= 1 {
+		run(0, &next)
+		return
+	}
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			run(w, &next)
 		}()
 	}
 	wg.Wait()
 }
 
-// pool reduces the token states [off, off+L) to one vector and normalizes it
-// if configured.
-func (m *Model) pool(hidden []float32, off, L int) []float32 {
+// pool reduces the token states [off, off+L) to one vector in out and
+// normalizes it if configured. acc is scratch space of length H.
+func (m *Model) pool(out []float32, acc []float64, hidden []float32, off, L int) []float32 {
 	H := m.cfg.Hidden
-	out := make([]float32, H)
 	rows := hidden[off*H : (off+L)*H]
 	switch m.pooling {
 	case PoolCLS:
@@ -298,7 +365,7 @@ func (m *Model) pool(hidden []float32, off, L int) []float32 {
 			}
 		}
 	default:
-		acc := make([]float64, H)
+		clear(acc)
 		for t := range L {
 			for k, v := range rows[t*H : (t+1)*H] {
 				acc[k] += float64(v)

@@ -171,6 +171,10 @@ var CandidateModels = []Model{
 	{"paraphrase-multilingual-minilm-l12-v2", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"},
 }
 
+// GPT2 is the byte-level BPE reference for TOK-014 (MIT license); only its
+// tokenizer.json is used.
+var GPT2 = Model{"gpt2", "openai-community/gpt2", "607a30d783dfa663caf39e06633721c8d4cfcd7e"}
+
 // File returns the path of a file of the model in the Hugging Face cache
 // layout (models--org--name/snapshots/<revision>/<file>) below
 // $GOPHER_EMBED_HF_CACHE, $HF_HOME/hub or ~/.cache/huggingface/hub. It

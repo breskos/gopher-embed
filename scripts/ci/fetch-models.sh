@@ -19,3 +19,6 @@ for f in $files; do
   fetch intfloat/multilingual-e5-small 614241f622f53c4eeff9890bdc4f31cfecc418b3 "$f"
   fetch sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 e8f8c211226b894fcb81acc59f3b34ba3efd5f42 "$f"
 done
+# TOK-002 and TOK-014: SentencePiece loader and byte-level BPE.
+fetch intfloat/multilingual-e5-small 614241f622f53c4eeff9890bdc4f31cfecc418b3 sentencepiece.bpe.model
+fetch openai-community/gpt2 607a30d783dfa663caf39e06633721c8d4cfcd7e tokenizer.json

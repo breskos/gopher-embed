@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"unicode/utf8"
 )
 
 // token is one model output: an ID and the normalized rune range it covers.
@@ -110,12 +111,21 @@ func (u *unigram) tokenize(rs []rune) []token {
 	}
 	best := make([]viterbiNode, n+1)
 	best[0] = viterbiNode{reached: true, start: -1}
+	// Look pieces up by their UTF-8 bytes: a map lookup with
+	// string(bytes) does not allocate, string(runes) does.
+	text := make([]byte, 0, n*2)
+	at := make([]int, n+1) // byte offset of every rune
+	for i, r := range rs {
+		at[i] = len(text)
+		text = utf8.AppendRune(text, r)
+	}
+	at[n] = len(text)
 	for start := range n {
 		here := best[start].score
 		single := false
 		limit := min(n, start+u.maxLen)
 		for end := start + 1; end <= limit; end++ {
-			id, ok := u.ids[string(rs[start:end])]
+			id, ok := u.ids[string(text[at[start]:at[end]])]
 			if !ok {
 				continue
 			}
@@ -135,7 +145,7 @@ func (u *unigram) tokenize(rs []rune) []token {
 		}
 	}
 
-	var rev []token
+	rev := make([]token, 0, n)
 	for end := n; end > 0; {
 		nd := best[end]
 		rev = append(rev, token{id: nd.id, start: nd.start, end: end})
@@ -151,7 +161,11 @@ func (u *unigram) tokenize(rs []rune) []token {
 		out = append(out, t)
 	}
 	for i := range out {
-		out[i].value = string(rs[out[i].start:out[i].end])
+		if out[i].id == u.unkID {
+			out[i].value = string(text[at[out[i].start]:at[out[i].end]])
+		} else {
+			out[i].value = u.pieces[out[i].id]
+		}
 	}
 	return out
 }

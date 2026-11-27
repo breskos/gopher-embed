@@ -3,7 +3,28 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.6)
+## v0.6.1 (2026-11-27)
+
+- `tokenize.LoadDir`: `tokenizer.json`, otherwise `sentencepiece.bpe.model`
+  (XLM-R), otherwise `vocab.txt` with `tokenizer_config.json`, each exactly
+  like transformers builds it (TOK-002, ADR-015). `FromVocab`,
+  `FromSentencePiece`, `VocabOptions`.
+- BPE model with `ByteLevel` pre-tokenizer, decoder and post-processor,
+  `RobertaProcessing` with `trim_offsets`, `Strip` normalizer, model type
+  inferred for older files; matches GPT-2 and four synthetic BPE tokenizers
+  exactly (TOK-014).
+- `embed.Load` and `gopher-embed fetch` accept models without
+  `tokenizer.json`.
+- Encoder working memory is reused across calls; index search allocates
+  independently of the index size; fewer tokenizer allocations (NFA-013,
+  ADR-016).
+- `model.gemb` is memory-mapped on macOS, Linux and BSD, and its tensors are
+  views instead of copies: e5 int8 loads in 29 ms and leaves 1 MB on the Go
+  heap (ENC-013). `encoder.WithoutMemoryMap()` reads instead.
+- Guide [`docs/guide-model.md`](docs/guide-model.md): preparing a model.
+- OFE-08 decided: sentence splitting and patterns for German and English.
+
+## v0.6
 
 - `pick` (SEL-001 ff.): `Scorer` combines relevance, recency (half-life in
   simulation time) and importance with weights, min-max or fixed scaling,

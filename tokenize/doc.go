@@ -9,12 +9,20 @@
 // Supported components:
 //
 //   - normalizers: NFC, NFD, NFKC, NFKD, Lowercase, StripAccents,
-//     BertNormalizer, Replace, Prepend, Precompiled (SentencePiece), Sequence
-//   - pre-tokenizers: BertPreTokenizer, WhitespaceSplit, Metaspace, Sequence
-//   - models: Unigram (SentencePiece, XLM-R), WordPiece (BERT)
-//   - post-processors: TemplateProcessing, BertProcessing, RobertaProcessing
-//     (without trim_offsets)
-//   - decoders: Metaspace, WordPiece
+//     BertNormalizer, Replace, Prepend, Strip, Precompiled (SentencePiece),
+//     Sequence
+//   - pre-tokenizers: BertPreTokenizer, WhitespaceSplit, Metaspace,
+//     ByteLevel, Sequence
+//   - models: Unigram (SentencePiece, XLM-R), WordPiece (BERT), BPE
+//     (byte-level like GPT-2 and RoBERTa, prefix/suffix, byte fallback;
+//     no dropout)
+//   - post-processors: TemplateProcessing, BertProcessing, RobertaProcessing,
+//     ByteLevel
+//   - decoders: Metaspace, WordPiece, ByteLevel
+//
+// Without tokenizer.json, LoadDir builds the tokenizer from
+// sentencepiece.bpe.model (XLM-R) or vocab.txt (BERT) exactly as
+// transformers does (TOK-002, docs/adr/015-tokenizer-loaders-bpe.md).
 //
 // Anything else is rejected when loading with an error that wraps
 // ErrUnsupported and names the component; it is never silently ignored.

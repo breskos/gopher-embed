@@ -3,6 +3,7 @@ package tokenize
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -28,6 +29,13 @@ func TestReferenceCandidateModels(t *testing.T) {
 }
 
 func compareReference(t *testing.T, tok *Tokenizer, slug string) {
+	t.Helper()
+	compareCorpus(t, tok, slug)
+	comparePairs(t, tok.WithTruncation(nil), slug)
+}
+
+// compareCorpus checks every corpus case against the reference.
+func compareCorpus(t *testing.T, tok *Tokenizer, slug string) {
 	t.Helper()
 	// The Python reference runs without truncation.
 	tok = tok.WithTruncation(nil)
@@ -72,7 +80,6 @@ func compareReference(t *testing.T, tok *Tokenizer, slug string) {
 	if failed > 0 {
 		t.Errorf("%d of %d cases differ", failed, len(cases))
 	}
-	comparePairs(t, tok, slug)
 }
 
 // comparePairs checks pairs, truncation strategies and batch padding
@@ -141,12 +148,12 @@ func comparePairs(t *testing.T, tok *Tokenizer, slug string) {
 		b, _ := c.Bytes()
 		texts = append(texts, string(b))
 	}
-	pad := Padding{Token: "<pad>"}
-	if id, ok := tok.TokenToID("<pad>"); ok {
-		pad.ID = id
-	} else {
-		pad.ID, _ = tok.TokenToID("[PAD]")
-		pad.Token = "[PAD]"
+	var pad Padding
+	for _, cand := range []string{"<pad>", "[PAD]", "<|endoftext|>"} {
+		if id, ok := tok.TokenToID(cand); ok {
+			pad = Padding{ID: id, Token: cand}
+			break
+		}
 	}
 	for i, e := range tok.WithPadding(&pad).EncodeBatch(texts) {
 		check(fmt.Sprintf("batch/%d", i), e, nil)
@@ -206,7 +213,8 @@ func TestReferenceComponents(t *testing.T) {
 		b, _ := c.Bytes()
 		texts[c.ID] = string(b)
 	}
-	for _, name := range []string{"bert-lowercase", "nfd-strip-lower", "nfc-prepend-first", "nfkd-replace", "roberta-added"} {
+	for _, name := range []string{"bert-lowercase", "nfd-strip-lower", "nfc-prepend-first", "nfkd-replace", "roberta-added",
+		"bpe-gpt2", "bpe-roberta", "bpe-suffix", "bpe-fallback"} {
 		t.Run(name, func(t *testing.T) {
 			tok, err := Load(dir + name + ".tokenizer.json")
 			if err != nil {
@@ -251,4 +259,65 @@ func TestReferenceComponents(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TOK-002: tokenizers built from vocab.txt and sentencepiece.bpe.model
+// match what transformers builds from the same files.
+func TestReferenceLoaders(t *testing.T) {
+	dir := testcorpus.TinyModelDir()
+	t.Run("vocab", func(t *testing.T) {
+		tok, err := LoadDir(dir + "/vocab")
+		if err != nil {
+			t.Fatal(err)
+		}
+		compareReference(t, tok, "tiny-vocab")
+	})
+	t.Run("vocab-lower", func(t *testing.T) {
+		data, err := os.ReadFile(dir + "/vocab/vocab.txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tok, err := FromVocab(data, DefaultVocabOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		compareCorpus(t, tok, "tiny-vocab-lower")
+	})
+	t.Run("spm", func(t *testing.T) {
+		tok, err := LoadDir(dir + "/spm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		compareReference(t, tok, "tiny-spm")
+	})
+	t.Run("e5-spm", func(t *testing.T) {
+		m := testcorpus.CandidateModels[0]
+		path := m.File(SentencePiece)
+		if path == "" {
+			testcorpus.SkipOrFail(t, "%s of %s@%s not in the Hugging Face cache", SentencePiece, m.Repo, m.Revision)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tok, err := FromSentencePiece(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		compareReference(t, tok, m.Slug+".spm")
+	})
+}
+
+// TOK-014: GPT-2's byte-level BPE matches tokenizers.
+func TestReferenceGPT2(t *testing.T) {
+	m := testcorpus.GPT2
+	path := m.File(TokenizerJSON)
+	if path == "" {
+		testcorpus.SkipOrFail(t, "tokenizer.json of %s@%s not in the Hugging Face cache", m.Repo, m.Revision)
+	}
+	tok, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compareReference(t, tok, m.Slug)
 }
