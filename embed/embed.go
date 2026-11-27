@@ -131,6 +131,8 @@ func Load(dir string, opts ...Option) (*Model, error) {
 		return nil, fmt.Errorf("%w: pooling %q, model uses %q", ErrModelMismatch, man.Pooling, enc.Pooling())
 	case man.Normalize != enc.Normalized():
 		return nil, fmt.Errorf("%w: normalize %v, model %v", ErrModelMismatch, man.Normalize, enc.Normalized())
+	case man.Quantization != enc.Quantization():
+		return nil, fmt.Errorf("%w: quantization %q, model is %q", ErrModelMismatch, man.Quantization, enc.Quantization())
 	case man.Architecture != enc.Config().Architecture.String():
 		return nil, fmt.Errorf("%w: architecture %q, model is %q", ErrModelMismatch, man.Architecture, enc.Config().Architecture)
 	}

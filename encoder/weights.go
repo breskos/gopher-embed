@@ -9,21 +9,36 @@ import (
 	"github.com/breskos/gopher-embed/internal/safetensors"
 )
 
-// layer holds the weights of one transformer block. Linear weights are
-// row-major [out, in], as stored by PyTorch.
+// linear is a dense layer y = x·wᵀ + b with weights [out, in], row-major
+// as stored by PyTorch. The weights are either float32 (w) or int8 with one
+// scale per output channel (q, scale; ENC-040, ADR-013).
+type linear struct {
+	out, in int
+	w       []float32
+	q       []int8
+	scale   []float32
+	b       []float32
+}
+
+// layer holds the weights of one transformer block.
 type layer struct {
-	qkvW, qkvB   []float32 // query, key and value fused: [3H, H], [3H]
-	outW, outB   []float32 // attention output: [H, H], [H]
-	ln1G, ln1B   []float32
-	upW, upB     []float32 // intermediate: [I, H], [I]
-	downW, downB []float32 // output: [H, I], [H]
-	ln2G, ln2B   []float32
+	qkv        linear // query, key and value fused: [3H, H]
+	attnOut    linear // [H, H]
+	up         linear // intermediate: [I, H]
+	down       linear // output: [H, I]
+	ln1G, ln1B []float32
+	ln2G, ln2B []float32
 }
 
 type weights struct {
-	word, position, tokenType []float32
-	embLnG, embLnB            []float32
-	layers                    []layer
+	// The word embedding table is float32 (word) or int8 with one scale per
+	// token (wordQ, wordScale; ENC-041).
+	word                []float32
+	wordQ               []int8
+	wordScale           []float32
+	position, tokenType []float32
+	embLnG, embLnB      []float32
+	layers              []layer
 }
 
 // optionalTensors exist in real checkpoints but are not used for sentence
@@ -58,8 +73,11 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 		"embeddings.LayerNorm.bias":               {&w.embLnB, []int{H}},
 	}
 	q := make([][]float32, c.Layers*6) // query/key/value weight and bias per layer
+	type dense struct{ outW, outB, upW, upB, downW, downB []float32 }
+	tmp := make([]dense, c.Layers)
 	for i := range c.Layers {
 		l := &w.layers[i]
+		d := &tmp[i]
 		p := fmt.Sprintf("encoder.layer.%d.", i)
 		specs[p+"attention.self.query.weight"] = spec{&q[6*i+0], []int{H, H}}
 		specs[p+"attention.self.key.weight"] = spec{&q[6*i+1], []int{H, H}}
@@ -67,14 +85,14 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 		specs[p+"attention.self.query.bias"] = spec{&q[6*i+3], []int{H}}
 		specs[p+"attention.self.key.bias"] = spec{&q[6*i+4], []int{H}}
 		specs[p+"attention.self.value.bias"] = spec{&q[6*i+5], []int{H}}
-		specs[p+"attention.output.dense.weight"] = spec{&l.outW, []int{H, H}}
-		specs[p+"attention.output.dense.bias"] = spec{&l.outB, []int{H}}
+		specs[p+"attention.output.dense.weight"] = spec{&d.outW, []int{H, H}}
+		specs[p+"attention.output.dense.bias"] = spec{&d.outB, []int{H}}
 		specs[p+"attention.output.LayerNorm.weight"] = spec{&l.ln1G, []int{H}}
 		specs[p+"attention.output.LayerNorm.bias"] = spec{&l.ln1B, []int{H}}
-		specs[p+"intermediate.dense.weight"] = spec{&l.upW, []int{I, H}}
-		specs[p+"intermediate.dense.bias"] = spec{&l.upB, []int{I}}
-		specs[p+"output.dense.weight"] = spec{&l.downW, []int{H, I}}
-		specs[p+"output.dense.bias"] = spec{&l.downB, []int{H}}
+		specs[p+"intermediate.dense.weight"] = spec{&d.upW, []int{I, H}}
+		specs[p+"intermediate.dense.bias"] = spec{&d.upB, []int{I}}
+		specs[p+"output.dense.weight"] = spec{&d.downW, []int{H, I}}
+		specs[p+"output.dense.bias"] = spec{&d.downB, []int{H}}
 		specs[p+"output.LayerNorm.weight"] = spec{&l.ln2G, []int{H}}
 		specs[p+"output.LayerNorm.bias"] = spec{&l.ln2B, []int{H}}
 	}
@@ -133,12 +151,15 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 	// Fuse query, key and value so one matrix product computes all three.
 	for i := range c.Layers {
 		l := &w.layers[i]
-		l.qkvW = make([]float32, 0, 3*H*H)
-		l.qkvB = make([]float32, 0, 3*H)
+		l.qkv = linear{out: 3 * H, in: H, w: make([]float32, 0, 3*H*H), b: make([]float32, 0, 3*H)}
 		for k := range 3 {
-			l.qkvW = append(l.qkvW, q[6*i+k]...)
-			l.qkvB = append(l.qkvB, q[6*i+3+k]...)
+			l.qkv.w = append(l.qkv.w, q[6*i+k]...)
+			l.qkv.b = append(l.qkv.b, q[6*i+3+k]...)
 		}
+		d := tmp[i]
+		l.attnOut = linear{out: H, in: H, w: d.outW, b: d.outB}
+		l.up = linear{out: I, in: H, w: d.upW, b: d.upB}
+		l.down = linear{out: H, in: I, w: d.downW, b: d.downB}
 	}
 	return w, nil
 }

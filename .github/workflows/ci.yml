@@ -65,7 +65,7 @@ jobs:
       - name: fetch model files
         run: scripts/ci/fetch-models.sh "$GOPHER_EMBED_HF_CACHE"
       - name: reference tests
-        run: go test -count=1 -run 'Reference|GermanQuality' ./...
+        run: go test -count=1 -run 'Reference|GermanQuality|QuantizationQuality' ./...
 
   coverage:
     runs-on: ubuntu-latest

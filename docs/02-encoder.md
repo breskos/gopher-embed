@@ -69,6 +69,9 @@ instruktionsbasierte Modelle).
 
 **ENC-040 MUSS [V]** int8-Quantisierung der linearen Schichten mit Skalen pro Ausgabekanal; Aktivierungen
 dynamisch pro Zeile quantisiert, Akkumulation in int32.
+*Angepasst in v0.4 (ADR-013):* nur die Gewichte werden int8 gespeichert, gerechnet wird in float32. In reinem Go
+(OFE-03) ist int8×int8 4,5× langsamer als float32; die Gewichtsquantisierung erreicht die Speicherersparnis
+bei fast gleicher Geschwindigkeit und besserer Genauigkeit.
 
 **ENC-041 MUSS [V]** Auch die Embedding-Tabelle kann int8 gespeichert werden (bei mehrsprachigen
 Modellen ist sie der größte Teil des Modells).

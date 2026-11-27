@@ -43,7 +43,7 @@ type Encoding struct {
 }
 
 // Len returns the number of tokens.
-func (e *Encoding) Len() int { return len(e.IDs) }
+func (e Encoding) Len() int { return len(e.IDs) }
 
 func (e *Encoding) appendToken(id int, tok string, typeID int, off, boff Offset, special bool) {
 	e.IDs = append(e.IDs, id)

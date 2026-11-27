@@ -11,6 +11,7 @@ package kernels
 import (
 	"runtime"
 	"sync"
+	"sync/atomic"
 )
 
 // Dot returns the dot product of a and b. It panics if the lengths differ.
@@ -75,36 +76,63 @@ func MatMulTransB(c, a, b []float32, m, n, k, workers int) {
 	if m == 0 || n == 0 {
 		return
 	}
+	if m*n*k < 1<<15 {
+		workers = 1
+	}
+	parallelBlocks(m, n, workers, func(i0, i1, j0, j1 int) {
+		matMulTransBBlock(c, a, b, n, k, i0, i1, j0, j1)
+	})
+}
+
+// Block sizes of the parallel partition. Every output element belongs to
+// exactly one block, so results do not depend on the partition or on the
+// number of workers.
+const (
+	rowBlock = 32
+	colBlock = 64
+)
+
+// ParallelRows runs f on row ranges [i0, i1) of m rows with up to workers
+// goroutines (< 1: GOMAXPROCS). Each row belongs to one range, so
+// row-wise work stays deterministic.
+func ParallelRows(m, workers int, f func(i0, i1 int)) {
+	parallelBlocks(m, 1, workers, func(i0, i1, _, _ int) { f(i0, i1) })
+}
+
+// parallelBlocks splits an m×n output into row and column blocks and runs
+// f on them with up to workers goroutines (< 1: GOMAXPROCS).
+func parallelBlocks(m, n, workers int, f func(i0, i1, j0, j1 int)) {
 	if workers < 1 {
 		workers = runtime.GOMAXPROCS(0)
 	}
-	// Small products are not worth the goroutine overhead.
-	if workers == 1 || m*n*k < 1<<15 {
-		matMulTransBBlock(c, a, b, n, k, 0, m, 0, n)
+	// Few rows (a single short text) give few blocks; narrower column
+	// blocks keep all cores busy.
+	cbw := colBlock
+	if m <= rowBlock {
+		cbw = colBlock / 4
+	}
+	rb := (m + rowBlock - 1) / rowBlock
+	cb := (n + cbw - 1) / cbw
+	total := rb * cb
+	if workers == 1 || total == 1 {
+		f(0, m, 0, n)
 		return
 	}
-
-	// Split the output columns into blocks; each block is owned by exactly
-	// one goroutine, so the summation order per element is fixed.
-	const colBlock = 64
-	nBlocks := (n + colBlock - 1) / colBlock
-	if nBlocks < workers {
-		workers = nBlocks
-	}
+	workers = min(workers, total)
+	var next atomic.Int64
 	var wg sync.WaitGroup
-	next := make(chan int, nBlocks)
-	for blk := range nBlocks {
-		next <- blk
-	}
-	close(next)
 	for range workers {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for blk := range next {
-				j0 := blk * colBlock
-				j1 := min(j0+colBlock, n)
-				matMulTransBBlock(c, a, b, n, k, 0, m, j0, j1)
+			for {
+				t := int(next.Add(1)) - 1
+				if t >= total {
+					return
+				}
+				i0 := (t / cb) * rowBlock
+				j0 := (t % cb) * cbw
+				f(i0, min(i0+rowBlock, m), j0, min(j0+cbw, n))
 			}
 		}()
 	}

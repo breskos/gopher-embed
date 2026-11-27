@@ -1,0 +1,84 @@
+Lea trinkt Kaffee im Café Krone.
+Wo trinkt Lea Kaffee?
+Morgen fahre ich mit dem Fahrrad zur Arbeit, wenn es nicht regnet.
+Jonas hat gestern vergessen, den Müll rauszubringen.
+Kannst du mir bitte das Salz reichen?
+Er sagte: „Komm her!“ Dann ging er.
+Über die Brücke läuft ein großer Bär mit süßen Öhrchen.
+ÄÖÜ äöü ß ẞ
+Straße, Strasse, STRASSE, Maße, Masse
+Zerlegte Umlaute: ä ö ü (NFD) gegen ä ö ü (NFC).
+DIE BANK AM FLUSS IST NASS.
+die bank am fluss ist nass.
+Die Bank am Fluss ist nass, die Bank in der Stadt hat geschlossen.
+Donaudampfschifffahrtsgesellschaft
+Die Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz-Debatte dauerte lange.
+Kfz-Haftpflichtversicherung und E-Mail-Adresse
+Das gilt z. B. für Hunde, Katzen usw., d. h. für alle Haustiere.
+Dr. Müller wohnt in der Hauptstr. 5, ca. 3 km entfernt.
+Am 3. Okt. ist Feiertag, vgl. Abs. 2 bzw. Nr. 4.
+Es waren 1.234.567 Besucher, also 12,5 % mehr als 2023.
+Pi ist ungefähr 3,14159 und e etwa 2.71828.
+Der 1. Platz ging an Lea, der 2. an Jonas.
+Der Kaffee kostet 3,50 € und der Kuchen 4,20 EUR.
+Er schuldet ihr 1.250,00 Euro, also zwölfhundertfünfzig Euro.
+€12 oder 12€ oder 12 € oder EUR 12,-
+Ruf mich an unter 0176 12345678 oder +49 30 1234567.
+Tel.: (030) 123 45-67, Fax: 030/1234568
+Wir treffen uns um halb acht, also 19:30 Uhr.
+Um sieben? Oder lieber Viertel nach acht, 8.15 Uhr?
+Am 24.12.2026 ist Heiligabend, nächsten Freitag ist der 4. Dezember.
+Guten Morgen ☀️ Lust auf Kaffee? ☕😊
+Familie: 👨‍👩‍👧‍👦 Flagge: 🇩🇪 Hautton: 👍🏽
+Das Meeting ist cancelled, wir machen ein Follow-up next week.
+Bonjour, je m'appelle Lea. Ich wohne in München. 你好！ Привет!
+Der Code `fmt.Println("Hallo")` gibt Hallo aus.
+Ich hab gestren den Kafe vergesen, tschuldigung.
+waS isT dEnN hiEr lOs???
+geschütztes Leerzeichen und schmales Leerzeichen und​nullbreit
+Der Bus nach Hamburg fährt um acht.
+Jonas hat Hunger.
+Jonas möchte etwas essen.
+Jonas repariert sein Fahrrad.
+Es regnet seit Stunden.
+Draußen schüttet es schon den ganzen Nachmittag.
+Die Sonne scheint und es ist warm.
+Die Bäckerei öffnet um sechs Uhr.
+Ab 6 Uhr morgens kann man beim Bäcker Brötchen kaufen.
+Die Bibliothek ist sonntags geschlossen.
+Lea ist wütend auf Jonas.
+Lea ärgert sich sehr über Jonas.
+Lea und Jonas lachen zusammen.
+Wie viel kostet der Kuchen?
+Was muss ich für den Kuchen bezahlen?
+Der Kuchen schmeckt nach Zitrone.
+Der Bürgermeister hat die Wahl gewonnen.
+Der Amtsinhaber wurde wiedergewählt.
+Der Bürgermeister geht gern angeln.
+Ich habe meinen Schlüssel verloren.
+Mein Schlüssel ist weg, ich finde ihn nicht mehr.
+Ich habe einen neuen Schlüsselanhänger gekauft.
+Das Konzert war großartig.
+Die Musik gestern Abend war fantastisch.
+Das Konzert wurde abgesagt.
+Der Hund bellt die ganze Nacht.
+Nachts hört das Gebell des Hundes nicht auf.
+Die Katze schläft auf dem Sofa.
+Kannst du mir beim Umzug helfen?
+Hilfst du mir, die Kisten in die neue Wohnung zu tragen?
+Ich ziehe nie wieder um.
+Die Miete ist zu hoch.
+Die Wohnung ist viel zu teuer.
+Die Wohnung hat einen schönen Balkon.
+Lea arbeitet im Krankenhaus.
+Lea ist Krankenschwester in der Klinik.
+Lea besucht ihre Oma im Krankenhaus.
+Wann fährt der nächste Zug?
+Um wie viel Uhr geht die nächste Bahn?
+Der Zug war sehr voll.
+Ich bin müde.
+Ich brauche dringend Schlaf.
+Ich bin hellwach und voller Energie.
+Das Café Krone hat einen neuen Besitzer.
+Jemand anderes hat das Café Krone übernommen.
+Im Café Krone gibt es guten Apfelkuchen.

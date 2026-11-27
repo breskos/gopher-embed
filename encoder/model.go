@@ -33,6 +33,7 @@ func (p Pooling) String() string {
 type Model struct {
 	cfg       Config
 	w         *weights
+	quant     string
 	pooling   Pooling
 	normalize bool
 	maxTokens int
@@ -62,19 +63,11 @@ func Load(dir string, opts ...Option) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := safetensors.Open(filepath.Join(dir, "model.safetensors"))
+	w, quant, err := loadModelWeights(dir, cfg)
 	if err != nil {
-		if errors.Is(err, safetensors.ErrCorrupt) || errors.Is(err, safetensors.ErrUnsupported) {
-			return nil, fmt.Errorf("%w: %v", ErrCorruptFile, err)
-		}
 		return nil, err
 	}
-	defer f.Close()
-	w, err := loadWeights(f, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", dir, err)
-	}
-	m := &Model{cfg: cfg, w: w, pooling: PoolMean, maxTokens: cfg.MaxInputTokens()}
+	m := &Model{cfg: cfg, w: w, quant: quant, pooling: PoolMean, maxTokens: cfg.MaxInputTokens()}
 	if err := m.readSentenceTransformers(dir); err != nil {
 		return nil, err
 	}
@@ -82,6 +75,32 @@ func Load(dir string, opts ...Option) (*Model, error) {
 		o(m)
 	}
 	return m, nil
+}
+
+// loadModelWeights reads model.gemb if present (gopher-embed format, for
+// example quantized), else model.safetensors.
+func loadModelWeights(dir string, cfg Config) (*weights, string, error) {
+	gemb := filepath.Join(dir, GembFile)
+	if _, err := os.Stat(gemb); err == nil {
+		w, q, err := loadGemb(gemb, cfg)
+		if err != nil {
+			return nil, "", fmt.Errorf("%s: %w", dir, err)
+		}
+		return w, q, nil
+	}
+	f, err := safetensors.Open(filepath.Join(dir, "model.safetensors"))
+	if err != nil {
+		if errors.Is(err, safetensors.ErrCorrupt) || errors.Is(err, safetensors.ErrUnsupported) {
+			return nil, "", fmt.Errorf("%w: %v", ErrCorruptFile, err)
+		}
+		return nil, "", err
+	}
+	defer f.Close()
+	w, err := loadWeights(f, cfg)
+	if err != nil {
+		return nil, "", fmt.Errorf("%s: %w", dir, err)
+	}
+	return w, Float32, nil
 }
 
 // readSentenceTransformers applies modules.json, the pooling configuration

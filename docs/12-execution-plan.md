@@ -200,6 +200,7 @@ importieren.
 | 010 | HNSW-Parameter und Reproduzierbarkeit |
 | 011 | Kompatibilitätsentscheidungen des Tokenizers (v0.2) |
 | 012 | Vorwärtsrechnung ohne Padding, Textvorbereitung wie sentence-transformers (v0.3) |
+| 013 | int8 nur für Gewichte (v0.4) |
 
 ---
 
@@ -347,6 +348,21 @@ Stapel: 24 Sätze/s auf einem Kern, 58 Sätze/s auf allen. Optimierung folgt in 
 | 4.9 | SOLL: Memory-Mapping (`syscall.Mmap` unter Unix, Rückfall auf Lesen; Windows/386 Rückfall) | ENC-013 |
 
 Abnahme: int8-Qualitätsgrenzen erfüllt; Speicher int8-Small < 200 MB; Leistungswerte festgeschrieben.
+
+**Stand v0.4 (2026-11-27):**
+
+| # | Stand |
+|---|---|
+| 4.1 | erledigt, als Gewichtsquantisierung (ADR-013, ENC-040 angepasst) |
+| 4.2 | erledigt: Embedding-Tabelle int8 mit Skala pro Token |
+| 4.3 | erledigt: `model.gemb` (ADR-007/013), deterministisch, Prüfsumme |
+| 4.4 | erledigt: `gopher-embed quantize` mit Bericht; e5 mittlerer Kosinus 0,99987, min. 0,99906, Recall@10-Verlust 1,3 pp |
+| 4.5 | erledigt in reinem Go (D3): Aufteilung nach Zeilen und Spalten, zeilenweise Schritte parallel; Durchsatz 58 → 122 Sätze/s |
+| 4.6 | offen: allokationsfreie Wiederverwendung (NFA-013) |
+| 4.7 | erledigt: `gopher-embed bench`, Ziele festgeschrieben (`docs/performance.md`) |
+| 4.8 | offen: Entscheidung Standardmodell (OFE-01), Vorschlag liegt vor |
+| 4.9 | offen (SOLL): Memory-Mapping |
+
 
 ### v0.5 – Index
 

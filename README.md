@@ -12,6 +12,7 @@ vectors and finds what is similar, gopher-learn trains classifiers and regressor
 Early development. Implemented and tested: `vec`, kernels and file container (v0.1), `tokenize`
 (v0.2), `encoder` and `embed` with the `fetch` and `embed` commands (v0.3). Embeddings match
 sentence-transformers within 1e-6 for multilingual-e5-small and paraphrase-multilingual-MiniLM-L12-v2.
+int8 packages (`gopher-embed quantize`, v0.4) need 137 MB instead of 471 MB at the same quality.
 Index, selection, matching and summarization are placeholders.
 
 ## Quick start
