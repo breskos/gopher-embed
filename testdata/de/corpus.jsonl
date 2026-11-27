@@ -1,0 +1,47 @@
+{"id":"alltag-01","category":"alltag","text":"Lea trinkt Kaffee im Café Krone."}
+{"id":"alltag-02","category":"alltag","text":"Wo trinkt Lea Kaffee?"}
+{"id":"alltag-03","category":"alltag","text":"Morgen fahre ich mit dem Fahrrad zur Arbeit, wenn es nicht regnet."}
+{"id":"alltag-04","category":"alltag","text":"Jonas hat gestern vergessen, den Müll rauszubringen."}
+{"id":"alltag-05","category":"alltag","text":"Kannst du mir bitte das Salz reichen?"}
+{"id":"alltag-06","category":"alltag","text":"Er sagte: „Komm her!“ Dann ging er."}
+{"id":"umlaute-01","category":"umlaute","text":"Über die Brücke läuft ein großer Bär mit süßen Öhrchen."}
+{"id":"umlaute-02","category":"umlaute","text":"ÄÖÜ äöü ß ẞ"}
+{"id":"umlaute-03","category":"umlaute","text":"Straße, Strasse, STRASSE, Maße, Masse"}
+{"id":"umlaute-04","category":"umlaute","text":"Zerlegte Umlaute: ä ö ü (NFD) gegen ä ö ü (NFC)."}
+{"id":"gross-01","category":"grossschreibung","text":"DIE BANK AM FLUSS IST NASS."}
+{"id":"gross-02","category":"grossschreibung","text":"die bank am fluss ist nass."}
+{"id":"gross-03","category":"grossschreibung","text":"Die Bank am Fluss ist nass, die Bank in der Stadt hat geschlossen."}
+{"id":"komposita-01","category":"komposita","text":"Donaudampfschifffahrtsgesellschaft"}
+{"id":"komposita-02","category":"komposita","text":"Die Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz-Debatte dauerte lange."}
+{"id":"komposita-03","category":"komposita","text":"Kfz-Haftpflichtversicherung und E-Mail-Adresse"}
+{"id":"abk-01","category":"abkuerzungen","text":"Das gilt z. B. für Hunde, Katzen usw., d. h. für alle Haustiere."}
+{"id":"abk-02","category":"abkuerzungen","text":"Dr. Müller wohnt in der Hauptstr. 5, ca. 3 km entfernt."}
+{"id":"abk-03","category":"abkuerzungen","text":"Am 3. Okt. ist Feiertag, vgl. Abs. 2 bzw. Nr. 4."}
+{"id":"zahlen-01","category":"zahlen","text":"Es waren 1.234.567 Besucher, also 12,5 % mehr als 2023."}
+{"id":"zahlen-02","category":"zahlen","text":"Pi ist ungefähr 3,14159 und e etwa 2.71828."}
+{"id":"zahlen-03","category":"zahlen","text":"Der 1. Platz ging an Lea, der 2. an Jonas."}
+{"id":"geld-01","category":"geld","text":"Der Kaffee kostet 3,50 € und der Kuchen 4,20 EUR."}
+{"id":"geld-02","category":"geld","text":"Er schuldet ihr 1.250,00 Euro, also zwölfhundertfünfzig Euro."}
+{"id":"geld-03","category":"geld","text":"€12 oder 12€ oder 12 € oder EUR 12,-"}
+{"id":"telefon-01","category":"telefon","text":"Ruf mich an unter 0176 12345678 oder +49 30 1234567."}
+{"id":"telefon-02","category":"telefon","text":"Tel.: (030) 123 45-67, Fax: 030/1234568"}
+{"id":"uhrzeit-01","category":"uhrzeit","text":"Wir treffen uns um halb acht, also 19:30 Uhr."}
+{"id":"uhrzeit-02","category":"uhrzeit","text":"Um sieben? Oder lieber Viertel nach acht, 8.15 Uhr?"}
+{"id":"datum-01","category":"datum","text":"Am 24.12.2026 ist Heiligabend, nächsten Freitag ist der 4. Dezember."}
+{"id":"emoji-01","category":"emoji","text":"Guten Morgen ☀️ Lust auf Kaffee? ☕😊"}
+{"id":"emoji-02","category":"emoji","text":"Familie: 👨‍👩‍👧‍👦 Flagge: 🇩🇪 Hautton: 👍🏽"}
+{"id":"mixed-01","category":"gemischt","text":"Das Meeting ist cancelled, wir machen ein Follow-up next week."}
+{"id":"mixed-02","category":"gemischt","text":"Bonjour, je m'appelle Lea. Ich wohne in München. 你好！ Привет!"}
+{"id":"mixed-03","category":"gemischt","text":"Der Code `fmt.Println(\"Hallo\")` gibt Hallo aus."}
+{"id":"tippfehler-01","category":"tippfehler","text":"Ich hab gestren den Kafe vergesen, tschuldigung."}
+{"id":"tippfehler-02","category":"tippfehler","text":"waS isT dEnN hiEr lOs???"}
+{"id":"ws-01","category":"leerzeichen","text":"  zwei   Leerzeichen    und\tTab\nund Zeilenumbruch  "}
+{"id":"ws-02","category":"leerzeichen","text":"geschütztes Leerzeichen und schmales Leerzeichen und​nullbreit"}
+{"id":"ws-03","category":"leerzeichen","text":"   "}
+{"id":"leer-01","category":"leer","text":""}
+{"id":"steuer-01","category":"steuerzeichen","text":"Steuer\u0000zeichen\u0007und\u001b[0mEscape"}
+{"id":"lang-01","category":"lang","text":"Lea trinkt Kaffee im Café Krone und erzählt Jonas von ihrem Tag. ","repeat":200}
+{"id":"lang-02","category":"lang","text":"Donaudampfschifffahrtsgesellschaftskapitän","repeat":50}
+{"id":"utf8-01","category":"ungueltiges_utf8","hex":"4c656120ff7472696e6b74"}
+{"id":"utf8-02","category":"ungueltiges_utf8","hex":"c3"}
+{"id":"utf8-03","category":"ungueltiges_utf8","hex":"4361ed9fbf66c3a920eda080"}

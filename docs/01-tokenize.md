@@ -11,6 +11,8 @@ führen beim Laden zu einem klaren Fehler mit Namen des Bestandteils, nie zu sti
 
 **TOK-002 SOLL [V]** Zusätzlich `vocab.txt` (BERT) und `sentencepiece.bpe.model` (XLM-R), falls kein
 `tokenizer.json` vorliegt.
+*Umgesetzt in v0.6.1 (ADR-015):* `tokenize.LoadDir` nimmt `tokenizer.json`, sonst
+`sentencepiece.bpe.model`, sonst `vocab.txt` mit `tokenizer_config.json`; Ergebnis wie `transformers` 4.46.3.
 
 ## Pipeline
 
@@ -28,6 +30,9 @@ Unicode-Normalisierung ohne Fremdpaket; Tabellen werden aus den Unicode-Daten ge
 Viterbi-Zerlegung. Unbekannte Zeichen ergeben das im Modell definierte Unbekannt-Token.
 
 **TOK-014 SOLL [V]** Modell `BPE` (für spätere Modelle, z. B. GTE- oder Qwen-basierte Encoder).
+*Umgesetzt in v0.6.1 (ADR-015):* BPE mit ByteLevel (GPT-2, RoBERTa), Präfix/Suffix, `fuse_unk`,
+`byte_fallback`; Dropout wird abgelehnt (nicht deterministisch). Geprüft gegen GPT-2. Qwen-Muster mit
+`Split`-Regex sind noch nicht unterstützt.
 
 **TOK-015 MUSS [V]** Nachverarbeitung: `TemplateProcessing`, `BertProcessing`, `RobertaProcessing`
 (Sondertokens wie `[CLS]`/`[SEP]` bzw. `<s>`/`</s>`), Token-Typ-IDs für Satzpaare.

@@ -1,0 +1,149 @@
+# Continuous integration (NFA-003, NFA-014, NFA-021, NFA-022, NFA-030, NFA-033).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: go vet
+        run: go vet ./...
+      # Tools run with "go run pkg@version" so go.mod stays free of requires (NFA-001).
+      # staticcheck v0.8.2 verified with Go 1.27 on 2026-11-26.
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - name: go.mod has no dependencies
+        run: "! grep -q '^require' go.mod"
+      # examples/ is its own module with gopher-learn as dependency (API-030).
+      # Only build and vet it here; running it needs a downloaded model.
+      - name: examples build and vet
+        run: cd examples && go vet ./... && test -z "$(gofmt -l . | tee /dev/stderr)"
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        go: ["1.24.x", stable]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+      # Real models are not available here, so their tests skip; they run
+      # in the "reference" job (too slow under the race detector anyway).
+      - name: test with race detector
+        run: go test -race -count=1 ./...
+
+  # Reference tests against real model files (TOK-030, ENC-050, ENC-053,
+  # NFA-031). The files
+  # are downloaded at pinned revisions and cached; they are never committed.
+  reference:
+    runs-on: ubuntu-latest
+    env:
+      GOPHER_EMBED_HF_CACHE: ${{ github.workspace }}/.hf-cache
+      GOPHER_EMBED_REQUIRE_MODELS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/cache@v4
+        with:
+          path: .hf-cache
+          key: hf-${{ hashFiles('scripts/ci/fetch-models.sh') }}
+      - name: fetch model files
+        run: scripts/ci/fetch-models.sh "$GOPHER_EMBED_HF_CACHE"
+      - name: reference tests
+        run: go test -count=1 -run 'Reference|GermanQuality|QuantizationQuality' ./...
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: coverage >= 85 % for implemented packages
+        run: scripts/ci/coverage.sh 85
+
+  cross-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target:
+          - linux/amd64
+          - linux/arm64
+          - linux/386
+          - linux/arm
+          - darwin/arm64
+          - windows/amd64
+          - windows/386
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: build and vet ${{ matrix.target }}
+        run: |
+          export GOOS=${{ matrix.target }}; export GOOS=${GOOS%/*}
+          export GOARCH=${{ matrix.target }}; export GOARCH=${GOARCH#*/}
+          go build ./...
+          go vet ./...
+          go test -c -o /dev/null ./vec/
+
+  test-32bit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: tests on linux/386
+        run: GOARCH=386 go test -count=1 ./...
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: run every fuzz target briefly
+        run: scripts/ci/fuzz.sh 20s
+
+  bench:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    # Shared runners are noisy; regressions are reported, not enforced yet
+    # (docs/12-execution-plan.md, B8).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: benchmarks on base and head
+        run: |
+          go test -run '^$' -bench . -count 6 ./... > /tmp/head.txt
+          git checkout -q ${{ github.event.pull_request.base.sha }}
+          go test -run '^$' -bench . -count 6 ./... > /tmp/base.txt || true
+          git checkout -q ${{ github.sha }}
+      - name: compare
+        run: go run golang.org/x/perf/cmd/benchstat@latest /tmp/base.txt /tmp/head.txt | tee -a "$GITHUB_STEP_SUMMARY"

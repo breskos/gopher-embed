@@ -18,7 +18,7 @@ und `bench`, Leistungsziele festschreiben. Entscheidung Standardmodell (OFE-01).
 **v0.5 – Index.** Exakte Suche, Namespaces, Metadatenfilter, int8-Speicher, atomare Persistenz,
 Neuaufbau, CLI `search` und `inspect`.
 
-**v0.6 – Auswahl.** `select` mit Bewertung, MMR, Duplikaten, Budget-Töpfen und semantischem Cache.
+**v0.6 – Auswahl.** `pick` (vormals `select`, ADR-001) mit Bewertung, MMR, Duplikaten, Budget-Töpfen und semantischem Cache.
 
 **v0.7 – Namen und Muster.** `match` mit Gazetteer, deutscher Normalisierung, Beugung, Mustern;
 unscharfe Suche.

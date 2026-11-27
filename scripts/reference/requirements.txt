@@ -1,0 +1,11 @@
+# Pinned versions for generating reference values (ENC-051).
+# The script writes these versions into every output file.
+# Python 3.9 – 3.12.
+numpy==1.26.4
+safetensors==0.4.5
+tokenizers==0.20.3
+torch==2.5.1
+transformers==4.46.3
+sentence-transformers==3.3.1
+sentencepiece==0.2.0
+protobuf==5.28.3

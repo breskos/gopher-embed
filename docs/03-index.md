@@ -67,6 +67,9 @@ Namespace, wählbar). Versioniertes Format mit Prüfsumme.
 während des Speicherns hinterlässt den vorherigen gültigen Stand.
 
 **IDX-042 MUSS [V]** Deterministische Ausgabe: gleicher Inhalt, gleiche Datei (stabile Reihenfolge).
+*Abweichung seit v0.9 (ADR-010):* Namespaces mit HNSW-Graph werden in Speicherreihenfolge mit Graph
+geschrieben; ihre Datei hängt auch von der Einfügereihenfolge ab. Namespaces ohne Graph bleiben
+byteidentisch.
 
 **IDX-043 MUSS [V]** Neuaufbau: Eine Funktion baut einen Index aus einer Folge von (Kennung, Text,
 Metadaten) und einem Encoder neu auf (LP-5). Fortschritt und Abbruch über `context.Context`.

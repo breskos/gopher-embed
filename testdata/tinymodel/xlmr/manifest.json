@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "gopher-embed/tiny-xlmr@testdata/float32",
+  "source": {
+    "repo": "gopher-embed/tiny-xlmr",
+    "revision": "testdata"
+  },
+  "architecture": "xlm-roberta",
+  "dimension": 32,
+  "max_tokens": 64,
+  "pooling": "cls",
+  "normalize": true,
+  "quantization": "float32",
+  "license": "apache-2.0",
+  "files": {
+    "1_Pooling/config.json": "a1181b055ceb74286967ad4fd6b76c0deae0348f5247f5e6b460ef3f5f078db0",
+    "config.json": "7c2c62fa39be103ecedb5f217187dfaddbde06697d7d7c426a3051eee3a96bb7",
+    "model.safetensors": "7d20a006faa514ca233f60d132bea74672991c3e00a2717ea9a6bd7b449ce2e1",
+    "modules.json": "cebd88583c259d17a9e4e1fa6296a0c7c3dc1ec52e36d5c82d2f68d894efa01e",
+    "reference/meta.json": "1ad8bec88134f35b4a5843f3b3864e202f82e4d28886f6f197bceb53c50f2a59",
+    "reference/vectors.f32.gz": "8697bff34f82c50feaf01e418742db04243787c28042a58e462d1db5d1f3edaa",
+    "sentence_bert_config.json": "54a60fa5e7fc57f26b678fdc7577a186f1befc4f259046fe1367e9565b7d1b26",
+    "special_tokens_map.json": "e35d50a72034076b9bd55e5fe01fe5da11df667fa8c57e1a8ae105568cb79575",
+    "tokenizer.json": "b3e38bdd4e9187f11a072649991262deddbbce495ff8d2a2d14078cb8c9f02e0",
+    "tokenizer_config.json": "7296ac8fb33889e8fc9e82acf3333d0e5a27493f429baed0f2e81e171bf845f3"
+  }
+}

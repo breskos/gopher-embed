@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "gopher-embed/tiny-wordpiece@testdata/float32",
+  "source": {
+    "repo": "gopher-embed/tiny-wordpiece",
+    "revision": "testdata"
+  },
+  "architecture": "bert",
+  "dimension": 32,
+  "max_tokens": 128,
+  "pooling": "mean",
+  "normalize": false,
+  "quantization": "float32",
+  "license": "apache-2.0",
+  "files": {
+    "1_Pooling/config.json": "24e248a1d63776307293f92b9942988c7e5301141b1162c2c65bcd29b8678852",
+    "config.json": "bf0f0cccb45860bbd1651f621dc4f179bce11b441ebaf67e94ee2b7f893ffb52",
+    "model.safetensors": "afadfd5f70e28c850d00dec2b8ff2762e64daaaeb5bad4662d1747503e333439",
+    "modules.json": "1fe001f0e24a7e580d3449a16b56f66ea937f94a143e6bb18627e7be7da195a8",
+    "reference/hidden_states.json": "4a36121d7c57cecf2458ed94c7e9f0545d7605fe5eb2089f3b9b2dcbf218c7af",
+    "reference/meta.json": "6b85ca80bbfdc2c5dd7d1a2722c649b6b7dd490fb2415a9193ba325d0d25376f",
+    "reference/vectors.f32.gz": "079b507f712bf200454c67331368daf8d3a358439d4c9d17b92e50c884c9c131",
+    "sentence_bert_config.json": "f2a735c1a0c6dbd9cbe03e7e1fa7d2d1e9bfe6a126c96f95cf074dc4efe5d31f",
+    "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+    "tokenizer.json": "920ea2bffa618a9775e8aa27c933fd1a273997b0b99ea34c93c551db3c55ecb6",
+    "tokenizer_config.json": "559072c9fcef0c73126844f3f30dce93b8717bc3bea82ce1a6ff0f202803dee2"
+  }
+}

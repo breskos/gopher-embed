@@ -1,0 +1,4 @@
+# Test data is compared byte for byte (checksums in manifest.json, reference
+# values). Never convert line endings, also not on Windows.
+testdata/** -text
+**/testdata/** -text

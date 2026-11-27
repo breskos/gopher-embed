@@ -31,6 +31,8 @@ Prüfsumme), damit int8-Modelle schnell und klein geladen werden.
 
 **ENC-013 SOLL [V]** Speichersparendes Laden über Memory-Mapping, wo das Betriebssystem es erlaubt,
 mit Rückfall auf normales Lesen.
+*Umgesetzt in v0.6.1 (ADR-016):* `model.gemb` wird unter macOS, Linux und BSD eingeblendet, sonst
+gelesen; `encoder.WithoutMemoryMap()` erzwingt Lesen. Der Index wird noch gelesen (v0.9).
 
 ## Rechnung
 
@@ -69,6 +71,9 @@ instruktionsbasierte Modelle).
 
 **ENC-040 MUSS [V]** int8-Quantisierung der linearen Schichten mit Skalen pro Ausgabekanal; Aktivierungen
 dynamisch pro Zeile quantisiert, Akkumulation in int32.
+*Angepasst in v0.4 (ADR-013):* nur die Gewichte werden int8 gespeichert, gerechnet wird in float32. In reinem Go
+(OFE-03) ist int8×int8 4,5× langsamer als float32; die Gewichtsquantisierung erreicht die Speicherersparnis
+bei fast gleicher Geschwindigkeit und besserer Genauigkeit.
 
 **ENC-041 MUSS [V]** Auch die Embedding-Tabelle kann int8 gespeichert werden (bei mehrsprachigen
 Modellen ist sie der größte Teil des Modells).
@@ -101,7 +106,7 @@ Rangfolge (ähnlich/unähnlich) als Plausibilitätsprüfung jedes Modells.
 **ENC-060 MUSS [V]** Mindestens eines der folgenden Modelle wird vollständig unterstützt und getestet:
 `intfloat/multilingual-e5-small` (XLM-R, 384 Dimensionen) oder
 `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (XLM-R, 384 Dimensionen).
-Welches Standard wird, ist offen (OFE-01).
+Standardmodell ist `multilingual-e5-small` (OFE-01 entschieden [E], ADR-009).
 
 **ENC-061 SOLL [V]** `BAAI/bge-m3` (XLM-R large, 1024 Dimensionen) als größere, genauere Option.
 

@@ -1,0 +1,16 @@
+{"id":"sim-01","query":"Wo trinkt Lea Kaffee?","similar":"Lea trinkt Kaffee im Café Krone.","dissimilar":"Der Bus nach Hamburg fährt um acht."}
+{"id":"sim-02","query":"Jonas hat Hunger.","similar":"Jonas möchte etwas essen.","dissimilar":"Jonas repariert sein Fahrrad."}
+{"id":"sim-03","query":"Es regnet seit Stunden.","similar":"Draußen schüttet es schon den ganzen Nachmittag.","dissimilar":"Die Sonne scheint und es ist warm."}
+{"id":"sim-04","query":"Die Bäckerei öffnet um sechs Uhr.","similar":"Ab 6 Uhr morgens kann man beim Bäcker Brötchen kaufen.","dissimilar":"Die Bibliothek ist sonntags geschlossen."}
+{"id":"sim-05","query":"Lea ist wütend auf Jonas.","similar":"Lea ärgert sich sehr über Jonas.","dissimilar":"Lea und Jonas lachen zusammen."}
+{"id":"sim-06","query":"Wie viel kostet der Kuchen?","similar":"Was muss ich für den Kuchen bezahlen?","dissimilar":"Der Kuchen schmeckt nach Zitrone."}
+{"id":"sim-07","query":"Der Bürgermeister hat die Wahl gewonnen.","similar":"Der Amtsinhaber wurde wiedergewählt.","dissimilar":"Der Bürgermeister geht gern angeln."}
+{"id":"sim-08","query":"Ich habe meinen Schlüssel verloren.","similar":"Mein Schlüssel ist weg, ich finde ihn nicht mehr.","dissimilar":"Ich habe einen neuen Schlüsselanhänger gekauft."}
+{"id":"sim-09","query":"Das Konzert war großartig.","similar":"Die Musik gestern Abend war fantastisch.","dissimilar":"Das Konzert wurde abgesagt."}
+{"id":"sim-10","query":"Der Hund bellt die ganze Nacht.","similar":"Nachts hört das Gebell des Hundes nicht auf.","dissimilar":"Die Katze schläft auf dem Sofa."}
+{"id":"sim-11","query":"Kannst du mir beim Umzug helfen?","similar":"Hilfst du mir, die Kisten in die neue Wohnung zu tragen?","dissimilar":"Ich ziehe nie wieder um."}
+{"id":"sim-12","query":"Die Miete ist zu hoch.","similar":"Die Wohnung ist viel zu teuer.","dissimilar":"Die Wohnung hat einen schönen Balkon."}
+{"id":"sim-13","query":"Lea arbeitet im Krankenhaus.","similar":"Lea ist Krankenschwester in der Klinik.","dissimilar":"Lea besucht ihre Oma im Krankenhaus."}
+{"id":"sim-14","query":"Wann fährt der nächste Zug?","similar":"Um wie viel Uhr geht die nächste Bahn?","dissimilar":"Der Zug war sehr voll."}
+{"id":"sim-15","query":"Ich bin müde.","similar":"Ich brauche dringend Schlaf.","dissimilar":"Ich bin hellwach und voller Energie."}
+{"id":"sim-16","query":"Das Café Krone hat einen neuen Besitzer.","similar":"Jemand anderes hat das Café Krone übernommen.","dissimilar":"Im Café Krone gibt es guten Apfelkuchen."}

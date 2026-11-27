@@ -60,7 +60,7 @@ und in der CI gegen Rückschritte abgesichert.
 | `encoder` | Token-IDs → Embedding | ENC |
 | `vec` | Vektor-Hilfsfunktionen | ENC (Abschnitt vec) |
 | `index` | Speichern und Suchen von Vektoren | IDX |
-| `select` | Bewerten, vielfältig auswählen, Budget, Cache | SEL |
+| `pick` | Bewerten, vielfältig auswählen, Budget, Cache | SEL |
 | `match` | Namen, Begriffe und Muster im Text finden | MAT |
 | `summarize` | Sätze, Gruppen, extraktive Zusammenfassung | SUM |
 | `rerank`, `nli` | Cross-Encoder, Folgerung/Widerspruch | RNK |
