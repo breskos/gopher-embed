@@ -184,6 +184,67 @@ func Decode(r io.Reader, kind Kind, maxPayload uint64) (Header, []byte, error) {
 
 const maxInt = int(^uint(0) >> 1)
 
+// DecodeFile reads a complete file like Decode. Because the file size is
+// known, the payload length in the header is checked against it first and
+// the payload is read with a single allocation.
+func DecodeFile(path string, kind Kind) (Header, []byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return Header{}, nil, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return Header{}, nil, err
+	}
+	payload := st.Size() - HeaderSize - TrailerSize
+	if payload < 0 || payload > int64(maxInt) {
+		return Header{}, nil, fmt.Errorf("%w: file size %d", ErrCorrupt, st.Size())
+	}
+	var h [HeaderSize]byte
+	if _, err := io.ReadFull(f, h[:]); err != nil {
+		return Header{}, nil, fmt.Errorf("%w: short header: %v", ErrCorrupt, err)
+	}
+	if got := binary.LittleEndian.Uint64(h[16:24]); got != uint64(payload) {
+		return Header{}, nil, fmt.Errorf("%w: header says %d payload bytes, file has %d", ErrCorrupt, got, payload)
+	}
+	// The length is now known to be real; read the payload in one piece and
+	// let Decode check magic, kind, flags and checksum.
+	buf := make([]byte, st.Size())
+	copy(buf, h[:])
+	if _, err := io.ReadFull(f, buf[HeaderSize:]); err != nil {
+		return Header{}, nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
+	}
+	return decodeBytes(buf, kind)
+}
+
+// decodeBytes is Decode for a complete file in memory, without copying the
+// payload.
+func decodeBytes(b []byte, kind Kind) (Header, []byte, error) {
+	if len(b) < HeaderSize+TrailerSize {
+		return Header{}, nil, fmt.Errorf("%w: file too short", ErrCorrupt)
+	}
+	if string(b[0:4]) != Magic {
+		return Header{}, nil, fmt.Errorf("%w: not a gopher-embed file", ErrCorrupt)
+	}
+	hdr := Header{Version: binary.LittleEndian.Uint32(b[8:12]), PayloadLen: binary.LittleEndian.Uint64(b[16:24])}
+	copy(hdr.Kind[:], b[4:8])
+	if hdr.Kind != kind {
+		return hdr, nil, fmt.Errorf("%w: got %v, want %v", ErrWrongKind, hdr.Kind, kind)
+	}
+	if flags := binary.LittleEndian.Uint32(b[12:16]); flags != 0 {
+		return hdr, nil, fmt.Errorf("%w: unknown flags %#x", ErrCorrupt, flags)
+	}
+	if hdr.PayloadLen != uint64(len(b)-HeaderSize-TrailerSize) {
+		return hdr, nil, fmt.Errorf("%w: payload length mismatch", ErrCorrupt)
+	}
+	end := len(b) - TrailerSize
+	if got, want := crc32.Checksum(b[:end], castagnoli), binary.LittleEndian.Uint32(b[end:]); got != want {
+		return hdr, nil, fmt.Errorf("%w: checksum mismatch", ErrCorrupt)
+	}
+	return hdr, b[HeaderSize:end], nil
+}
+
 func readN(r io.Reader, n int) ([]byte, error) {
 	const chunk = 1 << 20
 	buf := make([]byte, 0, min(n, chunk))

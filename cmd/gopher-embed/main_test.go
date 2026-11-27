@@ -274,3 +274,60 @@ func TestBenchCommand(t *testing.T) {
 		t.Errorf("no package: %d", code)
 	}
 }
+
+const docsJSONL = `{"namespace":"lea","id":"m1","text":"Lea trinkt Kaffee im Café Krone.","meta":{"wichtig":3,"gewicht":0.5,"privat":true,"themen":["kaffee"],"wann":{"time":"2026-11-27T08:00:00Z"},"art":"erinnerung"}}
+{"namespace":"lea","id":"m2","text":"Der Bus nach Hamburg fährt um acht."}
+
+{"namespace":"jonas","id":"m1","text":"Jonas repariert sein Fahrrad."}
+`
+
+// API-023, API-026, IDX-043: build, search and inspect an index.
+func TestIndexSearchInspect(t *testing.T) {
+	pkg := filepath.Join(testcorpus.TinyModelDir(), "wordpiece")
+	for _, flags := range [][]string{nil, {"-int8", "-keep-float"}, {"-dir"}} {
+		out := filepath.Join(t.TempDir(), "idx")
+		args := append(append([]string{"index"}, flags...), pkg, out)
+		code, stdout, errOut := runCLI(t, docsJSONL, nil, args...)
+		if code != 0 || !strings.Contains(stdout, "3 entries in 2 namespaces") {
+			t.Fatalf("index %v: %d %q %q", flags, code, stdout, errOut)
+		}
+		code, stdout, errOut = runCLI(t, "", nil, "search", "-ns", "lea", "-k", "2", out, pkg, "Wo trinkt Lea Kaffee?")
+		if code != 0 || strings.Count(stdout, "\n") != 2 || !strings.Contains(stdout, "lea/m") {
+			t.Fatalf("search %v: %d %q %q", flags, code, stdout, errOut)
+		}
+		if !strings.Contains(stdout, "wann=2026-11-27T08:00:00Z") && strings.Contains(stdout, "lea/m1") {
+			t.Errorf("metadata not shown: %q", stdout)
+		}
+		code, stdout, errOut = runCLI(t, "", nil, "inspect", out)
+		if code != 0 || !strings.Contains(stdout, "total      3 entries in 2 namespaces") || !strings.Contains(stdout, "gopher-embed/tiny-wordpiece") {
+			t.Fatalf("inspect %v: %d %q %q", flags, code, stdout, errOut)
+		}
+	}
+	// Another model cannot search the index (LP-5).
+	out := filepath.Join(t.TempDir(), "idx")
+	runCLI(t, docsJSONL, nil, "index", pkg, out)
+	other := filepath.Join(testcorpus.TinyModelDir(), "xlmr")
+	if code, _, errOut := runCLI(t, "", nil, "search", out, other, "x"); code != 1 || !strings.Contains(errOut, "model ID") {
+		t.Errorf("other model: %d %s", code, errOut)
+	}
+	for name, input := range map[string]string{
+		"json":   "{",
+		"array":  `{"namespace":"a","id":"1","text":"x","meta":{"a":[1]}}`,
+		"object": `{"namespace":"a","id":"1","text":"x","meta":{"a":{"x":1}}}`,
+		"time":   `{"namespace":"a","id":"1","text":"x","meta":{"a":{"time":"gestern"}}}`,
+		"null":   `{"namespace":"a","id":"1","text":"x","meta":{"a":null}}`,
+		"no id":  `{"namespace":"a","text":"x"}`,
+	} {
+		if code, _, _ := runCLI(t, input, nil, "index", pkg, filepath.Join(t.TempDir(), "x")); code != 1 {
+			t.Errorf("%s: exit %d", name, code)
+		}
+	}
+	for _, args := range [][]string{{"index", pkg}, {"search", out, pkg}, {"inspect"}} {
+		if code, _, _ := runCLI(t, "", nil, args...); code != 2 {
+			t.Errorf("%v: missing argument accepted", args)
+		}
+	}
+	if code, _, _ := runCLI(t, "", nil, "inspect", filepath.Join(t.TempDir(), "none")); code != 1 {
+		t.Error("inspect of missing index")
+	}
+}
