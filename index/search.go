@@ -193,8 +193,34 @@ func (ix *Index) search(q Query, workers int) ([]Hit, error) {
 		}
 		return floatScore(n, i)
 	}
+	// scanGraph searches the HNSW graph of a namespace (IDX-021). Deleted
+	// entries and filtered-out entries are skipped inside the graph search,
+	// so the result still has up to keep candidates.
+	scanGraph := func(t *topK, ns int) {
+		n := nss[ns]
+		qunit := make([]float32, dim)
+		for k, x := range q.Vector {
+			qunit[k] = x * qInv
+		}
+		live := func(i int) bool {
+			return !n.deleted[i] && (q.Filter == nil || q.Filter.match(n.meta[i]))
+		}
+		for _, c := range n.graph.search(qunit, keep, n.graph.opts.EfSearch, live) {
+			s := score(n, c.node)
+			if q.UseMinScore && !rescore && s < q.MinScore {
+				continue
+			}
+			t.offer(cand{score: s, ns: ns, pos: c.node})
+		}
+	}
 	scan := func(t *topK, ns, from, to int) {
 		n := nss[ns]
+		if n.graph != nil {
+			if from == 0 {
+				scanGraph(t, ns)
+			}
+			return
+		}
 		for i := from; i < to; i++ {
 			if n.deleted[i] || (q.Filter != nil && !q.Filter.match(n.meta[i])) {
 				continue
@@ -218,6 +244,10 @@ func (ix *Index) search(q Query, workers int) ([]Hit, error) {
 	}
 	step = max(step, 1)
 	for ns, n := range nss {
+		if n.graph != nil {
+			chunks = append(chunks, chunk{ns, 0, len(n.ids)})
+			continue
+		}
 		for from := 0; from < len(n.ids); from += step {
 			chunks = append(chunks, chunk{ns, from, min(from+step, len(n.ids))})
 		}
