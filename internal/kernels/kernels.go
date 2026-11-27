@@ -160,17 +160,46 @@ func matMulTransBBlock(c, a, b []float32, n, k, i0, i1, j0, j1 int) {
 			r2[0], r2[1], r2[2], r2[3] = c20, c21, c22, c23
 			r3[0], r3[1], r3[2], r3[3] = c30, c31, c32, c33
 		}
+		// Remaining columns: 4×1 tiles (four rows of a, one row of b).
 		for ; j < j1; j++ {
-			bj := b[j*k : (j+1)*k]
-			c[(i+0)*n+j] = dotSeq(a0, bj)
-			c[(i+1)*n+j] = dotSeq(a1, bj)
-			c[(i+2)*n+j] = dotSeq(a2, bj)
-			c[(i+3)*n+j] = dotSeq(a3, bj)
+			bj := b[j*k : (j+1)*k : (j+1)*k]
+			var s0, s1, s2, s3 float32
+			for p := range k {
+				y := bj[p]
+				s0 += a0[p] * y
+				s1 += a1[p] * y
+				s2 += a2[p] * y
+				s3 += a3[p] * y
+			}
+			c[(i+0)*n+j] = s0
+			c[(i+1)*n+j] = s1
+			c[(i+2)*n+j] = s2
+			c[(i+3)*n+j] = s3
 		}
 	}
+	// Remaining rows: 1×4 tiles (one row of a, four rows of b), then single
+	// elements. Every element is still one accumulator summed over p in
+	// order, so its value does not depend on which tile computed it.
 	for ; i < i1; i++ {
-		ai := a[i*k : (i+1)*k]
-		for j := j0; j < j1; j++ {
+		ai := a[i*k : (i+1)*k : (i+1)*k]
+		j := j0
+		for ; j+4 <= j1; j += 4 {
+			b0 := b[(j+0)*k : (j+1)*k : (j+1)*k]
+			b1 := b[(j+1)*k : (j+2)*k : (j+2)*k]
+			b2 := b[(j+2)*k : (j+3)*k : (j+3)*k]
+			b3 := b[(j+3)*k : (j+4)*k : (j+4)*k]
+			var s0, s1, s2, s3 float32
+			for p := range k {
+				x := ai[p]
+				s0 += x * b0[p]
+				s1 += x * b1[p]
+				s2 += x * b2[p]
+				s3 += x * b3[p]
+			}
+			r := c[i*n+j : i*n+j+4 : i*n+j+4]
+			r[0], r[1], r[2], r[3] = s0, s1, s2, s3
+		}
+		for ; j < j1; j++ {
 			c[i*n+j] = dotSeq(ai, b[j*k:(j+1)*k])
 		}
 	}

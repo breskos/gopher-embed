@@ -3,7 +3,23 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.2)
+## Unreleased (v0.3)
+
+- `encoder`: BERT and XLM-RoBERTa forward pass in pure Go; safetensors F32,
+  F16, BF16; mean/CLS/max/mean-sqrt-len pooling and normalization from the
+  sentence-transformers files; weight checks with tensor names (ENC-011).
+  Inputs are packed without padding, so single and batch results are
+  bit-identical (ADR-012). Matches sentence-transformers within 1e-6.
+- `embed`: `Load`, `Embed`, `EmbedOne`, `EmbedChunks`, the `Embedder`
+  interface, roles with prefixes from the package, long texts truncated or
+  chunked, optional `slog` logging, manifest with SHA-256 checksums.
+- `gopher-embed fetch`, `embed` and `manifest` commands.
+- `tokenize.TrimSpacePython`.
+- `internal/safetensors`; edge tiles in the matrix kernel (single sentences
+  2.3× faster).
+- Tiny XLM-R test model; tiny packages carry a manifest.
+
+## v0.2
 
 - `tokenize`: loads Hugging Face `tokenizer.json` and reproduces tokenizers
   0.20.3 exactly (IDs, tokens, rune and byte offsets) for

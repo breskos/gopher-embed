@@ -450,6 +450,61 @@ def cmd_tinymodel(args):
         }
     write_json(os.path.join(model_dir, "reference", "hidden_states.json"), {"versions": versions(), "cases": hidden})
     print("wrote", model_dir)
+    build_tiny_xlmr(base, texts)
+
+
+def build_tiny_xlmr(base, texts):
+    """A tiny XLMRobertaModel with the tiny Unigram tokenizer, CLS pooling and
+    a Normalize module (ENC-002, ENC-021, ENC-022)."""
+    import torch
+    from transformers import PreTrainedTokenizerFast, XLMRobertaConfig, XLMRobertaModel
+    from sentence_transformers import SentenceTransformer, models
+
+    model_dir = os.path.join(base, "xlmr")
+    os.makedirs(model_dir, exist_ok=True)
+    uni_path = os.path.join(base, "unigram", "tokenizer.json")
+    tok = PreTrainedTokenizerFast(tokenizer_file=uni_path, bos_token="<s>", eos_token="</s>", unk_token="<unk>",
+                                  pad_token="<pad>", cls_token="<s>", sep_token="</s>")
+    tok.model_max_length = 64
+    tok.save_pretrained(model_dir)
+
+    torch.manual_seed(43)
+    config = XLMRobertaConfig(
+        vocab_size=tok.vocab_size, hidden_size=32, num_hidden_layers=2, num_attention_heads=4,
+        intermediate_size=48, max_position_embeddings=66, type_vocab_size=1, hidden_act="gelu_new",
+        layer_norm_eps=1e-5, pad_token_id=1, bos_token_id=0, eos_token_id=2,
+    )
+    model = XLMRobertaModel(config, add_pooling_layer=False)
+    with torch.no_grad():
+        for name, p in model.named_parameters():
+            if "LayerNorm.weight" in name:
+                p.normal_(1.0, 0.1)
+            else:
+                p.normal_(0.0, 0.1)
+            p.copy_(p.bfloat16().float())  # exercise the BF16 path (ENC-010)
+    model.bfloat16().save_pretrained(model_dir, safe_serialization=True)
+
+    write_json(os.path.join(model_dir, "modules.json"), [
+        {"idx": 0, "name": "0", "path": "", "type": "sentence_transformers.models.Transformer"},
+        {"idx": 1, "name": "1", "path": "1_Pooling", "type": "sentence_transformers.models.Pooling"},
+        {"idx": 2, "name": "2", "path": "2_Normalize", "type": "sentence_transformers.models.Normalize"},
+    ])
+    write_json(os.path.join(model_dir, "sentence_bert_config.json"), {"max_seq_length": 64, "do_lower_case": False})
+    write_json(os.path.join(model_dir, "1_Pooling", "config.json"), {
+        "word_embedding_dimension": 32,
+        "pooling_mode_cls_token": True,
+        "pooling_mode_mean_tokens": False,
+        "pooling_mode_max_tokens": False,
+        "pooling_mode_mean_sqrt_len_tokens": False,
+    })
+    os.makedirs(os.path.join(model_dir, "2_Normalize"), exist_ok=True)
+
+    word = models.Transformer(model_dir, max_seq_length=64)
+    pool = models.Pooling(32, pooling_mode="cls")
+    st = SentenceTransformer(modules=[word, pool, models.Normalize()], device="cpu")
+    st.eval()
+    embed_reference(st, os.path.join(model_dir, "reference"), {"model": "tiny-xlmr"})
+    print("wrote", model_dir)
 
 
 def main():

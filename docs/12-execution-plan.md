@@ -199,6 +199,7 @@ importieren.
 | 009 | Standardmodell (D4) |
 | 010 | HNSW-Parameter und Reproduzierbarkeit |
 | 011 | Kompatibilitätsentscheidungen des Tokenizers (v0.2) |
+| 012 | Vorwärtsrechnung ohne Padding, Textvorbereitung wie sentence-transformers (v0.3) |
 
 ---
 
@@ -310,6 +311,26 @@ Ziel: ein Kandidatenmodell liefert Embeddings mit Kosinus ≥ 0,9999 zur Referen
 
 Abnahme: Kosinus ≥ 0,9999 und max. Abweichung < 1e-4 für mindestens ein Kandidatenmodell;
 `GOMAXPROCS=1` vs. `N` bit-identisch.
+
+**Stand v0.3 (2026-11-26):**
+
+| # | Stand |
+|---|---|
+| 3.1 | erledigt: `internal/safetensors` (F32/F16/BF16/F64), Fuzz-Test |
+| 3.2 | erledigt |
+| 3.3 | erledigt: fehlende, überzählige, falsch geformte Tensoren mit Namen; NaN/Inf; Präfixe `bert.`/`roberta.` |
+| 3.4 | erledigt, ohne Padding (ADR-012) |
+| 3.5 | erledigt: mean, cls, max, mean_sqrt_len, Normalize |
+| 3.6 | erledigt: einzeln = Stapel bit-identisch, Worker-Zahl egal, Abbruch zwischen Schichten |
+| 3.7 | erledigt: Kürzen oder überlappende Fenster (`embed.LongText`, `EmbedChunks`) |
+| 3.8 | erledigt, geprüft mit Mini-XLM-R (BF16, CLS, Normalize, gelu_new) |
+| 3.9 | erledigt: `embed.Load`, `Embed`, `EmbedOne`, `Embedder`, Manifest mit SHA-256, Rollen und Präfixe, `slog` |
+| 3.10 | erledigt: `fetch` (echt gegen Hugging Face getestet), `embed`, zusätzlich `manifest` |
+| 3.11 | erledigt: e5 max. Abweichung 2,5·10⁻⁷, paraphrase 6,3·10⁻⁷; ENC-053 16/16 für beide; CI-Job `reference` lädt die Modelle |
+| 3.12 | offen: Leitfaden „Modell vorbereiten“ (Kurzform im README) |
+
+Gemessen (M1, e5-small, ein kurzer Satz mit 11 Tokens): 43 ms auf einem Kern, 17 ms auf allen Kernen;
+Stapel: 24 Sätze/s auf einem Kern, 58 Sätze/s auf allen. Optimierung folgt in v0.4.
 
 ### v0.4 – Schnell
 

@@ -1,16 +1,17 @@
-// Command gopher-embed prepares model packages and runs embeddings, searches
-// and benchmarks from the command line (API-020 ff.).
+// Command gopher-embed prepares model packages and runs embeddings from the
+// command line (API-020 ff.).
 //
-// It is the only part of gopher-embed that may access the network, and only
-// for the explicit fetch command (LP-7).
-//
-// Status: commands are added with the milestones in docs/11-roadmap.md.
+// It is the only part of gopher-embed that accesses the network, and only
+// in the fetch command (LP-7).
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"strings"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -19,33 +20,76 @@ var version = "dev"
 const usage = `gopher-embed – text embeddings in pure Go
 
 Usage:
-  gopher-embed <command> [arguments]
+  gopher-embed <command> [flags] [arguments]
 
 Commands:
-  version   print the version
+  fetch <repo>        download a model from Hugging Face into a model package
+  manifest <dir>      write manifest.json for model files that are already local
+  embed <package>     read texts (one per line) from stdin, write JSON lines
+  version             print the version
 
-Planned (see docs/11-roadmap.md): fetch, embed, quantize, bench, search,
-inspect, verify.
+Run "gopher-embed <command> -h" for the flags of a command.
+Planned (docs/11-roadmap.md): quantize, bench, search, inspect, verify.
 `
 
-func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+type env struct {
+	stdin          io.Reader
+	stdout, stderr io.Writer
+	getenv         func(string) string
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	os.Exit(run(ctx, os.Args[1:], env{os.Stdin, os.Stdout, os.Stderr, os.Getenv}))
+}
+
+func run(ctx context.Context, args []string, e env) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
+		fmt.Fprint(e.stderr, usage)
 		return 2
 	}
+	var err error
 	switch args[0] {
 	case "version":
-		fmt.Fprintln(stdout, version)
+		fmt.Fprintln(e.stdout, version)
 		return 0
 	case "help", "-h", "-help", "--help":
-		fmt.Fprint(stdout, usage)
+		fmt.Fprint(e.stdout, usage)
 		return 0
+	case "fetch":
+		err = cmdFetch(ctx, args[1:], e)
+	case "manifest":
+		err = cmdManifest(args[1:], e)
+	case "embed":
+		err = cmdEmbed(ctx, args[1:], e)
 	default:
-		fmt.Fprintf(stderr, "gopher-embed: unknown command %q\n\n%s", args[0], usage)
+		fmt.Fprintf(e.stderr, "gopher-embed: unknown command %q\n\n%s", args[0], usage)
 		return 2
 	}
+	if err != nil {
+		if err == errUsage {
+			return 2
+		}
+		fmt.Fprintf(e.stderr, "gopher-embed %s: %v\n", args[0], err)
+		return 1
+	}
+	return 0
+}
+
+// errUsage means the flag package already printed a usage message.
+var errUsage = fmt.Errorf("usage")
+
+// prefixFlags collects repeated -prefix role=text flags.
+type prefixFlags map[string]string
+
+func (p prefixFlags) String() string { return fmt.Sprint(map[string]string(p)) }
+
+func (p prefixFlags) Set(s string) error {
+	role, text, ok := strings.Cut(s, "=")
+	if !ok || role == "" {
+		return fmt.Errorf("want role=text, got %q", s)
+	}
+	p[role] = text
+	return nil
 }

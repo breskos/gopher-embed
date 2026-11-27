@@ -2,9 +2,28 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/breskos/gopher-embed/embed"
+	"github.com/breskos/gopher-embed/internal/testcorpus"
 )
+
+func runCLI(t *testing.T, stdin string, getenv func(string) string, args ...string) (int, string, string) {
+	t.Helper()
+	if getenv == nil {
+		getenv = func(string) string { return "" }
+	}
+	var out, errOut bytes.Buffer
+	code := run(context.Background(), args, env{strings.NewReader(stdin), &out, &errOut, getenv})
+	return code, out.String(), errOut.String()
+}
 
 func TestRun(t *testing.T) {
 	tests := []struct {
@@ -17,18 +36,149 @@ func TestRun(t *testing.T) {
 		{[]string{"version"}, 0, "dev\n", ""},
 		{[]string{"help"}, 0, "Usage:", ""},
 		{[]string{"nope"}, 2, "", `unknown command "nope"`},
+		{[]string{"embed"}, 2, "", "Usage: gopher-embed embed"},
+		{[]string{"embed", "-h"}, 2, "", "-role"},
+		{[]string{"manifest", "dir"}, 2, "", "-repo"},
+		{[]string{"fetch"}, 2, "", "Usage: gopher-embed fetch"},
+		{[]string{"fetch", "not-a-repo"}, 1, "", "invalid repository"},
+		{[]string{"fetch", "-prefix", "noequals", "a/b"}, 2, "", "role=text"},
+		{[]string{"embed", "does-not-exist"}, 1, "", "manifest.json"},
 	}
 	for _, tt := range tests {
-		var out, errOut bytes.Buffer
-		code := run(tt.args, &out, &errOut)
+		code, out, errOut := runCLI(t, "", nil, tt.args...)
 		if code != tt.code {
-			t.Errorf("run(%q) = %d, want %d", tt.args, code, tt.code)
+			t.Errorf("run(%q) = %d, want %d (stderr %q)", tt.args, code, tt.code, errOut)
 		}
-		if !strings.Contains(out.String(), tt.stdout) {
-			t.Errorf("run(%q) stdout = %q, want it to contain %q", tt.args, out.String(), tt.stdout)
+		if !strings.Contains(out, tt.stdout) {
+			t.Errorf("run(%q) stdout = %q, want it to contain %q", tt.args, out, tt.stdout)
 		}
-		if !strings.Contains(errOut.String(), tt.stderrIn) {
-			t.Errorf("run(%q) stderr = %q, want it to contain %q", tt.args, errOut.String(), tt.stderrIn)
+		if !strings.Contains(errOut, tt.stderrIn) {
+			t.Errorf("run(%q) stderr = %q, want it to contain %q", tt.args, errOut, tt.stderrIn)
+		}
+	}
+}
+
+// fakeHub serves the tiny model like the Hugging Face API.
+func fakeHub(t *testing.T, repo, sha string) *httptest.Server {
+	t.Helper()
+	src := filepath.Join(testcorpus.TinyModelDir(), "wordpiece")
+	files := []string{"config.json", "model.safetensors", "tokenizer.json", "modules.json", "sentence_bert_config.json", "1_Pooling/config.json"}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/models/"+repo+"/revision/main", func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.Header.Get("User-Agent"), "gopher-embed/") {
+			t.Errorf("User-Agent %q", r.Header.Get("User-Agent"))
+		}
+		var sib []map[string]string
+		for _, f := range files {
+			sib = append(sib, map[string]string{"rfilename": f})
+		}
+		json.NewEncoder(w).Encode(map[string]any{"sha": sha, "siblings": sib, "cardData": map[string]any{"license": "mit"}})
+	})
+	mux.HandleFunc("/"+repo+"/resolve/"+sha+"/", func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/"+repo+"/resolve/"+sha+"/")
+		http.ServeFile(w, r, filepath.Join(src, filepath.FromSlash(name)))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// API-020, API-022: fetch builds a package that embed can use.
+func TestFetchAndEmbed(t *testing.T) {
+	const repo, sha = "acme/multilingual-e5-tiny", "0123456789abcdef"
+	srv := fakeHub(t, repo, sha)
+	getenv := func(k string) string {
+		if k == "GOPHER_EMBED_HF_ENDPOINT" {
+			return srv.URL
+		}
+		return ""
+	}
+	dir := filepath.Join(t.TempDir(), "pkg")
+	code, out, errOut := runCLI(t, "", getenv, "fetch", "-out", dir, "-prefix", "instruct=Instruct: ", repo)
+	if code != 0 {
+		t.Fatalf("fetch: %d %s", code, errOut)
+	}
+	for _, want := range []string{repo + "@" + sha, "license mit", "32 dimensions", `prefix query: "query: "`, `prefix instruct: "Instruct: "`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("fetch output lacks %q:\n%s", want, out)
+		}
+	}
+	m, err := embed.ReadManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.ID != repo+"@"+sha+"/float32" || m.License != "mit" || m.Prefixes["passage"] != "passage: " {
+		t.Errorf("manifest %+v", m)
+	}
+	// A second fetch into the same directory needs -force.
+	if code, _, errOut := runCLI(t, "", getenv, "fetch", "-out", dir, repo); code != 1 || !strings.Contains(errOut, "-force") {
+		t.Errorf("second fetch: %d %s", code, errOut)
+	}
+
+	code, out, errOut = runCLI(t, "Lea trinkt Kaffee.\nWo trinkt Lea Kaffee?\n", nil, "embed", "-role", "query", "-batch", "1", dir)
+	if code != 0 {
+		t.Fatalf("embed: %d %s", code, errOut)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("embed output: %q", out)
+	}
+	var rec struct {
+		Text      string    `json:"text"`
+		Model     string    `json:"model"`
+		Embedding []float32 `json:"embedding"`
+	}
+	if err := json.Unmarshal([]byte(lines[1]), &rec); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Text != "Wo trinkt Lea Kaffee?" || len(rec.Embedding) != 32 || rec.Model != m.ID {
+		t.Errorf("record %+v", rec)
+	}
+	if code, _, errOut := runCLI(t, "x\n", nil, "embed", "-role", "nope", dir); code != 1 || !strings.Contains(errOut, "unknown role") {
+		t.Errorf("unknown role: %d %s", code, errOut)
+	}
+}
+
+func TestFetchErrors(t *testing.T) {
+	srv := fakeHub(t, "acme/model", "0123456789abcdef")
+	getenv := func(k string) string {
+		if k == "GOPHER_EMBED_HF_ENDPOINT" {
+			return srv.URL
+		}
+		return ""
+	}
+	if code, _, errOut := runCLI(t, "", getenv, "fetch", "-out", t.TempDir()+"/x", "acme/other"); code != 1 || !strings.Contains(errOut, "404") {
+		t.Errorf("unknown repo: %d %s", code, errOut)
+	}
+}
+
+func TestManifestCommand(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(testcorpus.TinyModelDir(), "xlmr")
+	for _, f := range []string{"config.json", "model.safetensors", "tokenizer.json", "modules.json", "sentence_bert_config.json", "1_Pooling/config.json"} {
+		data, err := os.ReadFile(filepath.Join(src, f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755)
+		os.WriteFile(filepath.Join(dir, f), data, 0o644)
+	}
+	code, out, errOut := runCLI(t, "", nil, "manifest", "-repo", "a/b", "-revision", "r1", "-prefix", "query=q: ", dir)
+	if code != 0 || !strings.Contains(out, "a/b@r1/float32") {
+		t.Fatalf("manifest: %d %q %q", code, out, errOut)
+	}
+	if _, err := embed.Load(dir); err != nil {
+		t.Errorf("Load after manifest: %v", err)
+	}
+	if code, _, _ := runCLI(t, "", nil, "manifest", "-repo", "a/b", "-revision", "r1", t.TempDir()); code != 1 {
+		t.Errorf("manifest of empty dir: %d", code)
+	}
+}
+
+func TestHumanBytes(t *testing.T) {
+	for n, want := range map[int64]string{12: "12 B", 2048: "2.0 KB", 3 << 20: "3.0 MB"} {
+		if got := humanBytes(n); got != want {
+			t.Errorf("humanBytes(%d) = %q", n, got)
 		}
 	}
 }
