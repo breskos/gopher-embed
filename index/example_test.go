@@ -18,11 +18,11 @@ func Example() {
 		index.Entry{ID: "jonas-job", Vector: []float32{0.1, 0.9, 0.2}, Meta: index.Metadata{"wichtig": index.Int(8), "wann": day(26)}},
 		index.Entry{ID: "regen", Vector: []float32{0.2, 0.1, 0.9}, Meta: index.Metadata{"wichtig": index.Int(1), "wann": day(27)}},
 	)
-	ix.Upsert("welt", index.Entry{ID: "cafe-krone", Vector: []float32{0.8, 0.2, 0.1}})
+	ix.Upsert("world", index.Entry{ID: "cafe-krone", Vector: []float32{0.8, 0.2, 0.1}})
 
 	hits, err := ix.Search(index.Query{
 		Vector:     []float32{1, 0, 0},
-		Namespaces: []string{"lea", "welt"},
+		Namespaces: []string{"lea", "world"},
 		K:          2,
 	})
 	if err != nil {
@@ -42,6 +42,6 @@ func Example() {
 	fmt.Println(len(hits), hits[0].ID)
 	// Output:
 	// lea/kaffee 0.994
-	// welt/cafe-krone 0.963
+	// world/cafe-krone 0.963
 	// 1 jonas-job
 }

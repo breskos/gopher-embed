@@ -1,83 +1,83 @@
-# 00 – Vision, Abgrenzung, Leitprinzipien, Glossar
+# 00 – Vision, scope, guiding principles, glossary
 
 ## Vision
 
-Text verstehen, ohne ein generatives Sprachmodell zu fragen. gopher-embed macht aus Sätzen Vektoren,
-findet Ähnliches in Millisekunden, erkennt bekannte Namen und fasst Texte extraktiv zusammen. Alles
-läuft im eigenen Go-Prozess, auf gewöhnlichen CPUs, ohne Server, GPU oder Internet.
+Understand text without asking a generative language model. gopher-embed turns sentences into vectors,
+finds similar items in milliseconds, recognizes known names and summarizes texts extractively. Everything
+runs in the application's own Go process, on ordinary CPUs, without a server, GPU or internet.
 
-Damit sparen Anwendungen LLM-Aufrufe, machen ihre Prompts kleiner und relevanter und bleiben
-funktionsfähig, wenn kein LLM erreichbar ist.
+This saves applications LLM calls, makes their prompts smaller and more relevant, and keeps them working
+when no LLM is reachable.
 
-## Ziele
+## Goals
 
-- Embeddings in purem Go, deren Werte nachweisbar mit der Referenz (`sentence-transformers`) übereinstimmen.
-- Gute Qualität für Deutsch, durch mehrsprachige Modelle auch für andere Sprachen.
-- Ein Vektorindex mit getrennten Bereichen (Namespaces), Metadatenfiltern und atomarer Persistenz.
-- Werkzeuge rund um Abruf: Bewertung nach Relevanz, Aktualität und Wichtigkeit, vielfältige Auswahl,
-  Auswahl unter Token-Budget, semantischer Cache.
-- Leichte Textwerkzeuge ohne neuronales Netz: Namenserkennung, Muster, Satzzerlegung.
-- Nahtloses Zusammenspiel mit gopher-learn (Vektoren als Eingabe für Klassifikatoren und k-means).
+- Embeddings in pure Go whose values demonstrably match the reference (`sentence-transformers`).
+- Good quality for German, and for other languages through multilingual models.
+- A vector index with separate areas (namespaces), metadata filters and atomic persistence.
+- Tools around retrieval: scoring by relevance, recency and importance, diverse selection,
+  selection under a token budget, semantic cache.
+- Light text tools without a neural network: name recognition, patterns, sentence splitting.
+- Seamless interplay with gopher-learn (vectors as input for classifiers and k-means).
 
-## Nicht-Ziele
+## Non-goals
 
-- **Keine Textgenerierung.** Kein Decoder, kein Chat, keine LLM-Inferenz. [E]
-- **Kein Training von Encodern.** Modelle werden geladen, nicht trainiert oder feinjustiert.
-  Klassifikatoren auf Embeddings trainiert gopher-learn.
-- Keine GPU-Unterstützung, kein BLAS, kein ONNX-Laufzeit-Binding.
-- Kein verteilter Index und keine Datenbank. Der Index lebt im Prozess und in einer Datei.
+- **No text generation.** No decoder, no chat, no LLM inference. [E]
+- **No training of encoders.** Models are loaded, not trained or fine-tuned.
+  gopher-learn trains classifiers on embeddings.
+- No GPU support, no BLAS, no ONNX runtime binding.
+- No distributed index and no database. The index lives in the process and in a file.
 
-## Leitprinzipien
+## Guiding principles
 
-**LP-1 Pures Go.** [E] Keine Abhängigkeiten außerhalb der Standardbibliothek, kein cgo. Wie gopher-learn.
+**LP-1 Pure Go.** [E] No dependencies outside the standard library, no cgo. As in gopher-learn.
 
-**LP-2 Eigenes Repository, importierbar.** [E] gopher-embed ist ein eigenständiges Go-Modul, das urbs42
-und andere Projekte importieren.
+**LP-2 Own repository, importable.** [E] gopher-embed is an independent Go module that urbs42
+and other projects import.
 
-**LP-3 Nachweisbar korrekt.** [V] Tokenizer und Encoder werden gegen eingecheckte Referenzwerte getestet.
-Abweichungen über einer Toleranz lassen die CI scheitern.
+**LP-3 Provably correct.** [V] Tokenizer and encoder are tested against checked-in reference values.
+Deviations above a tolerance make the CI fail.
 
-**LP-4 Reproduzierbar.** [V] Gleiche Eingabe, gleiches Modell, gleiche Konfiguration → bit-identisches
-Ergebnis, unabhängig von der Anzahl der CPU-Kerne. Zufall (z. B. im HNSW-Graph) nur mit Seed.
+**LP-4 Reproducible.** [V] Same input, same model, same configuration → bit-identical result,
+independent of the number of CPU cores. Randomness (e.g. in the HNSW graph) only with a seed.
 
-**LP-5 Abgeleitete Daten.** [V] Vektoren und Indizes tragen die Kennung des Modells, das sie erzeugt hat.
-Sie sind aus den Quelltexten neu berechenbar und werden bei Modellwechsel nicht stillschweigend gemischt.
+**LP-5 Derived data.** [V] Vectors and indexes carry the identifier of the model that produced them.
+They can be recomputed from the source texts and are never silently mixed when the model changes.
 
-**LP-6 Pakete einzeln nutzbar.** [V] Wer nur den Index oder nur die Namenserkennung braucht, muss
-kein Modell laden.
+**LP-6 Packages usable on their own.** [V] Whoever needs only the index or only name recognition
+does not have to load a model.
 
-**LP-7 Kein Netzwerk zur Laufzeit.** [V] Die Bibliothek lädt Modelle nur aus lokalen Dateien. Ein
-Herunterladen ist ausschließlich Aufgabe des CLI-Werkzeugs und nur auf ausdrücklichen Aufruf.
+**LP-7 No network at runtime.** [V] The library loads models only from local files. Downloading is
+the task of the command-line tool alone and only on explicit invocation.
 
-**LP-8 Klein und schnell genug für Dienste.** [V] Speicherbedarf und Latenz sind gemessen, dokumentiert
-und in der CI gegen Rückschritte abgesichert.
+**LP-8 Small and fast enough for services.** [V] Memory use and latency are measured, documented
+and guarded against regressions in the CI.
 
-## Paketübersicht
+## Package overview
 
-| Paket | Zweck | Präfix der IDs |
+| Package | Purpose | ID prefix |
 |---|---|---|
-| `tokenize` | Text → Token-IDs | TOK |
-| `encoder` | Token-IDs → Embedding | ENC |
-| `vec` | Vektor-Hilfsfunktionen | ENC (Abschnitt vec) |
-| `index` | Speichern und Suchen von Vektoren | IDX |
-| `pick` | Bewerten, vielfältig auswählen, Budget, Cache | SEL |
-| `match` | Namen, Begriffe und Muster im Text finden | MAT |
-| `summarize` | Sätze, Gruppen, extraktive Zusammenfassung | SUM |
-| `rerank`, `nli` | Cross-Encoder, Folgerung/Widerspruch | RNK |
-| `embed` | Bequeme Gesamt-API, Modellverwaltung | API |
-| `cmd/gopher-embed` | Kommandozeilenwerkzeug | API |
+| `tokenize` | Text → token IDs | TOK |
+| `encoder` | Token IDs → embedding | ENC |
+| `vec` | Vector helper functions | ENC (section vec) |
+| `index` | Storing and searching vectors | IDX |
+| `pick` | Scoring, diverse selection, budget, cache | SEL |
+| `match` | Finding names, terms and patterns in text | MAT |
+| `summarize` | Sentences, groups, extractive summary | SUM |
+| `rerank`, `nli` | Cross-encoder, entailment/contradiction | RNK |
+| `embed` | Convenient overall API, model management | API |
+| `cmd/gopher-embed` | Command-line tool | API |
 
-## Glossar
+## Glossary
 
-| Begriff | Bedeutung |
+| Term | Meaning |
 |---|---|
-| Embedding | Vektor fester Länge, der die Bedeutung eines Textes abbildet |
-| Encoder | Transformer-Modell, das Text in Embeddings übersetzt (BERT, XLM-R) |
-| Pooling | Zusammenfassen der Token-Vektoren zu einem Satzvektor (Mittelwert, CLS) |
-| Rolle | Ob ein Text als Suchanfrage (`query`) oder als Dokument (`passage`) eingebettet wird |
-| Namespace | Abgegrenzter Bereich im Index (in urbs42: eine Figur) |
-| HNSW | Hierarchical Navigable Small World, Graph für schnelle Näherungssuche |
-| MMR | Maximal Marginal Relevance, Auswahl relevanter und zugleich verschiedener Treffer |
-| Gazetteer | Verzeichnis bekannter Namen mit Varianten |
-| Referenzwerte | Mit Python erzeugte Soll-Ergebnisse, gegen die getestet wird |
-| Modellpaket | Verzeichnis mit Gewichten, Tokenizer, Konfiguration und Manifest |
+| Embedding | Vector of fixed length that represents the meaning of a text |
+| Encoder | Transformer model that turns text into embeddings (BERT, XLM-R) |
+| Pooling | Combining the token vectors into a sentence vector (mean, CLS) |
+| Role | Whether a text is embedded as a search query (`query`) or as a document (`passage`) |
+| Namespace | Separate area in the index (in urbs42: one character) |
+| HNSW | Hierarchical Navigable Small World, a graph for fast approximate search |
+| MMR | Maximal Marginal Relevance, selecting results that are relevant and at the same time different |
+| Gazetteer | List of known names with variants |
+| Reference values | Target results generated with Python, against which tests run |
+| Model package | Directory with weights, tokenizer, configuration and manifest |

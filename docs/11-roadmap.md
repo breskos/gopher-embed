@@ -1,33 +1,32 @@
-# 11 – Roadmap (Vorschlag) [V]
+# 11 – Roadmap (proposal) [V]
 
-Jeder Meilenstein ist lauffähig, getestet, dokumentiert und als Version veröffentlicht.
+Every milestone is runnable, tested, documented and published as a version.
 
-**v0.1 – Fundament.** Modulgerüst, CI (Tests, Race, Fuzz, Benchmarks, Lint), Paket `vec`, Skript für
-Referenzwerte, Testkorpus Deutsch.
+**v0.1 – Foundation.** Module skeleton, CI (tests, race, fuzz, benchmarks, lint), package `vec`, script for
+reference values, German test corpus.
 
-**v0.2 – Tokenizer.** `tokenize` mit WordPiece und Unigram, Laden aus `tokenizer.json`, exakte
-Übereinstimmung mit der Referenz für die Kandidatenmodelle (TOK-030).
+**v0.2 – Tokenizer.** `tokenize` with WordPiece and Unigram, loading from `tokenizer.json`, exact agreement with
+the reference for the candidate models (TOK-030).
 
-**v0.3 – Encoder float32.** BERT und XLM-R, safetensors, Pooling, Normierung, Rollen und Präfixe,
-Referenzübereinstimmung (ENC-050), Gesamt-API `embed`, Modellpaket mit Manifest, CLI `fetch` und `embed`.
-Ab hier ist urbs42 nutzbar (Gedächtnisabruf).
+**v0.3 – Encoder float32.** BERT and XLM-R, safetensors, pooling, normalization, roles and prefixes, agreement
+with the reference (ENC-050), overall API `embed`, model package with manifest, CLI `fetch` and `embed`.
+From here on urbs42 is usable (memory retrieval).
 
-**v0.4 – Schnell.** int8-Quantisierung (ENC-040–043), optimierte Kerne, Parallelisierung, CLI `quantize`
-und `bench`, Leistungsziele festschreiben. Entscheidung Standardmodell (OFE-01).
+**v0.4 – Fast.** int8 quantization (ENC-040–043), optimized kernels, parallelization, CLI `quantize` and `bench`,
+fix the performance targets. Decision on the default model (OFE-01).
 
-**v0.5 – Index.** Exakte Suche, Namespaces, Metadatenfilter, int8-Speicher, atomare Persistenz,
-Neuaufbau, CLI `search` und `inspect`.
+**v0.5 – Index.** Exact search, namespaces, metadata filters, int8 storage, atomic persistence, rebuild,
+CLI `search` and `inspect`.
 
-**v0.6 – Auswahl.** `pick` (vormals `select`, ADR-001) mit Bewertung, MMR, Duplikaten, Budget-Töpfen und semantischem Cache.
+**v0.6 – Selection.** `pick` (formerly `select`, ADR-001) with scoring, MMR, duplicates, budget pots and semantic cache.
 
-**v0.7 – Namen und Muster.** `match` mit Gazetteer, deutscher Normalisierung, Beugung, Mustern;
-unscharfe Suche.
+**v0.7 – Names and patterns.** `match` with gazetteer, German normalization, inflection, patterns; fuzzy search.
 
-**v0.8 – Verdichten.** `summarize` mit Satzzerlegung, Gruppierung, TextRank. Beispiele mit gopher-learn.
+**v0.8 – Condense.** `summarize` with sentence splitting, grouping, TextRank. Examples with gopher-learn.
 
-**v0.9 – Groß.** HNSW mit Qualitätsgrenze (IDX-021/022), Memory-Mapping, Verdichtung des Index.
+**v0.9 – Large.** HNSW with a quality limit (IDX-021/022), memory mapping, compaction of the index.
 
-**v0.10 – Genauer.** `rerank` und `nli` (OFE-04 entschieden: mDeBERTa-v3). Stand 2026-11-28: DeBERTa-v2-Vorwärtsrechnung
-mit Klassifikationskopf erledigt (ADR-019); `rerank` und die `nli`-API folgen.
+**v0.10 – More accurate.** `rerank` and `nli` (OFE-04 decided: mDeBERTa-v3). Status 2026-11-28: DeBERTa-v2 forward pass
+with classification head done (ADR-019); `rerank` and the `nli` API follow.
 
-**v1.0 – Stabile API.**
+**v1.0 – Stable API.**

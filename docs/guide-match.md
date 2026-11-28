@@ -9,14 +9,14 @@ line of a conversation. This guide shows how urbs42-style code uses it. Design d
 
 ```go
 g, err := match.NewGazetteer(match.GazetteerOptions{
-	TypeOrder: []string{"person", "betrieb", "ort"}, // most specific first
-	Declined:  []string{"betrieb", "ort"},            // decline like German place names
+	TypeOrder: []string{"person", "business", "place"}, // most specific first
+	Declined:  []string{"business", "place"},            // decline like German place names
 })
 err = g.Add(
 	match.Entry{ID: "lea", Type: "person", Name: "Lea Brandt", Variants: []string{"Lea", "Brandt"}},
 	match.Entry{ID: "jonas-w", Type: "person", Name: "Jonas Weber", Variants: []string{"Jonas", "Weber"}},
 	match.Entry{ID: "jonas-m", Type: "person", Name: "Jonas Müller", Variants: []string{"Jonas"}},
-	match.Entry{ID: "hirsch", Type: "ort", Name: "Goldener Hirsch"},
+	match.Entry{ID: "hirsch", Type: "place", Name: "Goldener Hirsch"},
 )
 ```
 
@@ -46,7 +46,7 @@ What matches:
 | `MUELLER`, `Mueller`, `Müller` | Müller | case and umlaut spelling are folded |
 | `Hans Peter`, `Hans-Peter` | Hans-Peter | hyphens and spaces are the same |
 | `Leas`, `Lea's`, `Jonas'` | Lea, Jonas | genitive endings |
-| `zum Goldenen Hirschen` | Goldener Hirsch | type `ort` is declined |
+| `zum Goldenen Hirschen` | Goldener Hirsch | type `place` is declined |
 | `Leander` | nothing | matches end at word boundaries |
 
 **Ambiguity.** "Jonas" above has two candidates. The library reports both and does not guess

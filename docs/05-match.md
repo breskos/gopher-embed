@@ -1,75 +1,75 @@
-# 05 – Namens- und Mustererkennung (`match`)
+# 05 – Name and pattern recognition (`match`)
 
-Viele Informationen in Texten lassen sich ohne neuronales Netz finden: bekannte Namen, Orte, Telefonnummern,
-Beträge, Uhrzeiten. Das Paket ist regelbasiert, schnell und braucht kein Modell.
+Much information in texts can be found without a neural network: known names, places, phone numbers,
+amounts, times. The package is rule-based, fast and needs no model.
 
 ## Gazetteer
 
-**MAT-001 MUSS [V]** Verzeichnis bekannter Einträge: Kennung, Typ (frei wählbar, z. B. `person`, `ort`,
-`betrieb`), Hauptform, Varianten (Spitznamen, Abkürzungen, Vor- und Nachname einzeln).
+**MAT-001 MUST [V]** Directory of known entries: identifier, type (free to choose, e.g. `person`, `place`
+(place), `business` (business)), main form, variants (nicknames, abbreviations, first and last name separately).
 
-**MAT-002 MUSS [V]** Suche aller Vorkommen in einem Text in einem Durchlauf (Aho-Corasick), mit Byte- und
-Rune-Offsets, Typ und Kennung.
+**MAT-002 MUST [V]** Find all occurrences in a text in one pass (Aho-Corasick), with byte and rune offsets,
+type and identifier.
 
-**MAT-003 MUSS [V]** Wortgrenzen werden beachtet („Lea“ findet nicht „Leander“).
+**MAT-003 MUST [V]** Word boundaries are respected ("Lea" does not match "Leander").
 
-**MAT-004 MUSS [V]** Normalisierung für Deutsch: Groß-/Kleinschreibung, ä/ae, ö/oe, ü/ue, ß/ss,
-Bindestriche und Leerzeichen in Namen.
+**MAT-004 MUST [V]** Normalization for German: case, ä/ae, ö/oe, ü/ue, ß/ss, hyphens and spaces in names.
 
-**MAT-005 MUSS [V]** Einfache deutsche Beugung: Genitiv-s und Apostroph („Leas“, „Jonas'“),
-Endungen bei Ortsnamen („im Café Krone“). Konfigurierbare Endungsliste.
+**MAT-005 MUST [V]** Simple German inflection: genitive s and apostrophe ("Leas", "Jonas'"), endings for place
+names ("im Café Krone"). Configurable list of endings.
 
-*Umgesetzt in v0.7 (ADR-017):* Endungen kommen aus der Sprachtabelle (Deutsch: „s“, „'s“, „'“; der
-bloße Apostroph nur nach s, x, z). Typen in `GazetteerOptions.Declined` werden wie Ortsnamen gebeugt:
-das letzte Wort nimmt „s“, „es“, „n“, „en“, die anderen tauschen die Adjektivendungen („Goldener Hirsch“
-→ „zum Goldenen Hirschen“). Für Personen bleibt das aus, damit „Leon“ nicht als „Leo“ mit Endung gilt.
+*Implemented in v0.7 (ADR-017):* the endings come from the language table (German: "s", "'s", "'"; the bare
+apostrophe only after s, x, z). Types in `GazetteerOptions.Declined` are inflected like place names: the last
+word takes "s", "es", "n", "en", the others swap the adjective endings ("Goldener Hirsch" → "zum Goldenen
+Hirschen"). For persons this is switched off, so that "Leon" is not read as "Leo" with an ending.
 
-**MAT-006 MUSS [V]** Überlappende Treffer werden aufgelöst: längster Treffer gewinnt, bei Gleichstand der
-spezifischere Typ (Reihenfolge konfigurierbar).
+**MAT-006 MUST [V]** Overlapping matches are resolved: the longest match wins; on a tie, the more specific type
+(order configurable).
 
-*Umgesetzt in v0.7:* Reihenfolge der Regeln: länger, dann exakt vor unscharf vor phonetisch, dann
-ohne vor mit Endung, dann Typ nach `TypeOrder`, dann früher im Text.
+*Implemented in v0.7:* order of the rules: longer, then exact before fuzzy before phonetic, then without before
+with an ending, then type by `TypeOrder`, then earlier in the text.
 
-**MAT-007 MUSS [V]** Mehrdeutige Treffer (zwei Personen namens „Jonas“) werden mit allen Kandidaten
-gemeldet; die Auflösung entscheidet der Aufrufer.
+**MAT-007 MUST [V]** Ambiguous matches (two persons named "Jonas") are reported with all candidates; the caller
+decides.
 
-**MAT-008 MUSS [V]** Einträge zur Laufzeit hinzufügen und entfernen; der Automat wird inkrementell oder
-bei Bedarf neu gebaut, Lesen bleibt währenddessen möglich.
+**MAT-008 MUST [V]** Entries can be added and removed at run time; the automaton is rebuilt incrementally or
+when needed, and reading remains possible meanwhile.
 
-## Unscharfe Suche
+## Fuzzy search
 
-**MAT-010 SOLL [V]** Tippfehlertolerante Suche (Damerau-Levenshtein) mit längenabhängiger Schwelle
-(z. B. 0 Fehler bis 4 Zeichen, 1 Fehler bis 8, sonst 2).
+**MAT-010 SHOULD [V]** Typo-tolerant search (Damerau-Levenshtein) with a length-dependent threshold
+(e.g. 0 errors up to 4 characters, 1 error up to 8, otherwise 2).
 
-*Umgesetzt in v0.7:* Schwelle über `GazetteerOptions.MaxDistance` änderbar. Kosten: 1.000 Einträge,
-30 Wörter, etwa 95 µs (M1); daher abschaltbar und standardmäßig aus.
+*Implemented in v0.7:* the threshold can be changed via `GazetteerOptions.MaxDistance`. Cost: 1,000 entries,
+30 words, about 95 µs (M1); therefore it can be switched off and is off by default.
 
-**MAT-011 SOLL [V]** Unscharfe Treffer werden als solche markiert und mit Abstand gemeldet.
+**MAT-011 SHOULD [V]** Fuzzy matches are marked as such and reported with their distance.
 
-**MAT-012 KANN [V]** Phonetischer Abgleich für Deutsch (Kölner Phonetik).
+**MAT-012 MAY [V]** Phonetic matching for German (Kölner Phonetik).
 
-## Muster
+## Patterns
 
-**MAT-020 MUSS [V]** Eingebaute Muster mit normalisiertem Wert:
-- Telefonnummern (deutsche Schreibweisen, Format konfigurierbar, damit eine Spielwelt eigene Formate haben kann)
-- Geldbeträge („12,50 €“, „zwölf Euro“ als KANN), Wert in Cent
-- Uhrzeiten („halb acht“, „19:30“, „um sieben“), Wert als Minuten seit Mitternacht
-- Datumsangaben und relative Angaben („morgen“, „nächsten Freitag“), aufgelöst gegen ein übergebenes Bezugsdatum
-- Zahlen in Ziffern und einfachen Zahlwörtern
+**MAT-020 MUST [V]** Built-in patterns with a normalized value:
+- Phone numbers (German notations, format configurable so that a game world can have its own formats)
+- Amounts of money ("12,50 €", "zwölf Euro" as MAY), value in cents
+- Times ("halb acht" (half past seven), "19:30", "um sieben" (at seven)), value as minutes since midnight
+- Dates and relative expressions ("morgen" (tomorrow), "nächsten Freitag" (next Friday)), resolved against a
+  passed reference date
+- Numbers in digits and simple number words
 
-**MAT-021 MUSS [V]** Eigene Muster registrierbar (regulärer Ausdruck + Umwandlungsfunktion).
+**MAT-021 MUST [V]** Custom patterns can be registered (regular expression + conversion function).
 
-**MAT-022 MUSS [V]** Mehrdeutige Uhrzeiten („um sieben“) werden mit allen Lesarten gemeldet.
+**MAT-022 MUST [V]** Ambiguous times ("um sieben", at seven) are reported with all readings.
 
-*Umgesetzt in v0.7:* Zwei Lesarten (vormittags und abends) haben gesprochene Zeiten bis 12 Uhr ohne
-Tageszeitwort („um sieben“, „halb acht“) und im Deutschen „um 7“ ohne „Uhr“. Ziffern mit „Uhr“ oder
-Doppelpunkt gelten im Deutschen als 24-Stunden-Zeit, im Englischen nicht. „abends“, „nachts“, „pm“
-legen die Lesart fest.
+*Implemented in v0.7:* two readings (morning and evening) exist for spoken times up to 12 o'clock without a
+time-of-day word ("um sieben", "halb acht"), and in German "um 7" without "Uhr". Digits with "Uhr" or a colon
+count as 24-hour times in German, but not in English. "abends" (in the evening), "nachts" (at night) and "pm"
+fix the reading.
 
-## Allgemein
+## General
 
-**MAT-030 MUSS [V]** Kein Modell, keine Embeddings nötig (LP-6).
+**MAT-030 MUST [V]** No model and no embeddings needed (LP-6).
 
-**MAT-031 MUSS [V]** Testkorpus mit deutschen Sätzen und erwarteten Treffern; Fuzz-Tests.
+**MAT-031 MUST [V]** Test corpus with German sentences and expected matches; fuzz tests.
 
-**MAT-032 SOLL [V]** Ziel: 1.000 Einträge im Verzeichnis, Satz mit 30 Wörtern, unter 10 µs (Apple M1).
+**MAT-032 SHOULD [V]** Target: 1,000 entries in the directory, a sentence of 30 words, under 10 µs (Apple M1).

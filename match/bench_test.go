@@ -18,7 +18,7 @@ func benchEntries(n int) []Entry {
 	var out []Entry
 	for i := 0; len(out) < n; i++ {
 		if i%5 == 4 {
-			out = append(out, Entry{ID: fmt.Sprint("o", i), Type: "ort",
+			out = append(out, Entry{ID: fmt.Sprint("o", i), Type: "place",
 				Name: places[i%len(places)] + " " + last[(i/3)%len(last)] + fmt.Sprint(i)})
 			continue
 		}
@@ -42,9 +42,9 @@ func BenchmarkFind(b *testing.B) {
 		name string
 		opts GazetteerOptions
 	}{
-		{"exact", GazetteerOptions{Declined: []string{"ort"}}},
-		{"fuzzy", GazetteerOptions{Declined: []string{"ort"}, Fuzzy: true}},
-		{"phonetic", GazetteerOptions{Declined: []string{"ort"}, Phonetic: true}},
+		{"exact", GazetteerOptions{Declined: []string{"place"}}},
+		{"fuzzy", GazetteerOptions{Declined: []string{"place"}, Fuzzy: true}},
+		{"phonetic", GazetteerOptions{Declined: []string{"place"}, Phonetic: true}},
 	} {
 		b.Run(c.name, func(b *testing.B) {
 			g := newGaz(b, c.opts, benchEntries(1000)...)
@@ -64,7 +64,7 @@ func BenchmarkAdd1000(b *testing.B) {
 	entries := benchEntries(1000)
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		g, _ := NewGazetteer(GazetteerOptions{Declined: []string{"ort"}})
+		g, _ := NewGazetteer(GazetteerOptions{Declined: []string{"place"}})
 		if err := g.Add(entries...); err != nil {
 			b.Fatal(err)
 		}

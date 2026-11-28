@@ -89,7 +89,7 @@ func fold(f *folded, text string, mode foldMode) {
 			} else {
 				f.extend(end)
 			}
-		case r == 0x308 && len(f.b) > 0 && isUmlautBase(f.b[len(f.b)-1]):
+		case r == 0x308 && len(f.b) > 0 && takesDiaeresis(f.b[len(f.b)-1]):
 			// a + combining diaeresis is written as ä.
 			f.emit("e", i, end)
 		case unicode.Is(unicode.Mn, r):
@@ -120,7 +120,7 @@ func isSeparator(r rune) bool {
 	return unicode.IsSpace(r)
 }
 
-func isUmlautBase(b byte) bool { return b == 'a' || b == 'o' || b == 'u' }
+func takesDiaeresis(b byte) bool { return b == 'a' || b == 'o' || b == 'u' }
 
 // special lists runes that fold to more than one rune or to something
 // NFD does not produce.

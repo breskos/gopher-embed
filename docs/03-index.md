@@ -1,84 +1,82 @@
-# 03 – Vektorindex (`index`)
+# 03 – Vector index (`index`)
 
-Der Index speichert Vektoren mit Kennung und Metadaten und findet die ähnlichsten zu einer Anfrage.
+The index stores vectors with an identifier and metadata, and finds the most similar ones to a query.
 
-## Datenmodell
+## Data model
 
-**IDX-001 MUSS [V]** Ein Eintrag hat: Kennung (String, eindeutig im Namespace), Vektor, Metadaten.
+**IDX-001 MUST [V]** An entry has: identifier (string, unique within the namespace), vector, metadata.
 
-**IDX-002 MUSS [V]** Metadaten sind typisiert: Zeichenketten, Ganzzahlen, Gleitkommazahlen,
-Zeitstempel, Wahrheitswerte und Zeichenkettenlisten (Tags). Kein beliebiges JSON.
+**IDX-002 MUST [V]** Metadata is typed: strings, integers, floating-point numbers, timestamps, booleans
+and string lists (tags). No arbitrary JSON.
 
-**IDX-003 MUSS [V]** Namespaces: Ein Index ist in getrennte Bereiche aufgeteilt. Eine Suche sieht nur die
-angegebenen Namespaces. In urbs42 hat jede Figur ihren eigenen Namespace, damit Wissen technisch nicht
-zwischen Figuren durchsickert.
+**IDX-003 MUST [V]** Namespaces: an index is split into separate areas. A search only sees the given
+namespaces. In urbs42 every character has its own namespace, so that knowledge technically cannot leak
+between characters.
 
-**IDX-004 MUSS [V]** Suche über mehrere Namespaces in einem Aufruf (z. B. Figur + gemeinsame Welt-Fakten),
-Ergebnis enthält den Namespace jedes Treffers.
+**IDX-004 MUST [V]** Search across several namespaces in one call (e.g. character + shared world facts);
+the result contains the namespace of each hit.
 
-**IDX-005 MUSS [V]** Jeder Index trägt Modellkennung und Dimension (LP-5). Einfügen oder Suchen mit
-abweichender Dimension oder Modellkennung ist ein Fehler.
+**IDX-005 MUST [V]** Every index carries the model identifier and the dimension (LP-5). Inserting or searching
+with a different dimension or model identifier is an error.
 
-## Operationen
+## Operations
 
-**IDX-010 MUSS [V]** Einfügen, Ersetzen (gleiche Kennung), Löschen, Abrufen per Kennung, Anzahl, Iteration.
+**IDX-010 MUST [V]** Insert, replace (same identifier), delete, get by identifier, count, iteration.
 
-**IDX-011 MUSS [V]** Suche: Top-k nach Kosinus (bzw. Skalarprodukt bei normierten Vektoren), optional
-mit Mindestähnlichkeit. Ergebnis: Kennung, Namespace, Ähnlichkeit, Metadaten.
+**IDX-011 MUST [V]** Search: top-k by cosine (or dot product for normalized vectors), optionally with a
+minimum similarity. Result: identifier, namespace, similarity, metadata.
 
-**IDX-012 MUSS [V]** Metadatenfilter in der Suche: Gleichheit, Ungleichheit, Bereiche (`<`, `<=`, `>`, `>=`),
-`in`, Tag enthalten, Verknüpfung mit `und`/`oder`/`nicht`. Gefiltert wird während der Suche, nicht danach,
-damit k Treffer geliefert werden, wenn es sie gibt.
+**IDX-012 MUST [V]** Metadata filters in the search: equality, inequality, ranges (`<`, `<=`, `>`, `>=`),
+`in`, tag contained, combination with `and`/`or`/`not`. Filtering happens during the search, not afterwards,
+so that k hits are returned whenever there are k.
 
-**IDX-013 MUSS [V]** Stapelsuche: mehrere Anfragen in einem Aufruf, parallel ausgeführt.
+**IDX-013 MUST [V]** Batch search: several queries in one call, executed in parallel.
 
-**IDX-014 MUSS [V]** Ganze Namespaces löschen, kopieren und umbenennen (z. B. wenn eine Figur die Stadt verlässt).
+**IDX-014 MUST [V]** Delete, copy and rename whole namespaces (e.g. when a character leaves the city).
 
-**IDX-015 MUSS [V]** Gleichzeitiges Lesen aus vielen Goroutinen; Schreiben sicher gegenüber Lesern.
+**IDX-015 MUST [V]** Concurrent reads from many goroutines; writes are safe against readers.
 
-## Suchverfahren
+## Search methods
 
-**IDX-020 MUSS [V]** Exakte Suche (Brute Force) als Grundverfahren. Sie ist die Referenz für alle
-Näherungsverfahren und bei kleinen Namespaces (Standard: < 5.000 Einträge) automatisch aktiv.
+**IDX-020 MUST [V]** Exact search (brute force) as the basic method. It is the reference for all approximate
+methods and is active automatically for small namespaces (default: fewer than 5,000 entries).
 
-**IDX-021 SOLL [V]** HNSW als Näherungsverfahren für große Namespaces, mit konfigurierbaren Parametern
-(M, efConstruction, efSearch) und Seed für reproduzierbaren Aufbau.
+**IDX-021 SHOULD [V]** HNSW as an approximate method for large namespaces, with configurable parameters
+(M, efConstruction, efSearch) and a seed for reproducible building.
 
-**IDX-022 SOLL [V]** Qualitätsgrenze HNSW: Recall@10 ≥ 0,95 gegenüber exakter Suche bei 100.000 Vektoren
-mit 384 Dimensionen in Standardeinstellung.
+**IDX-022 SHOULD [V]** Quality limit for HNSW: recall@10 ≥ 0.95 against exact search with 100,000 vectors
+of 384 dimensions at the default settings.
 
-**IDX-023 MUSS [V]** Das Verfahren ist pro Namespace transparent: Aufrufer bemerken nur Geschwindigkeit,
-nicht die API.
+**IDX-023 MUST [V]** The method is transparent per namespace: callers notice only the speed, not the API.
 
-## Speicher
+## Storage
 
-**IDX-030 MUSS [V]** Vektoren wahlweise in float32 oder int8 (Skala pro Vektor) gespeichert. Bei int8
-werden die besten Kandidaten optional mit float32 nachbewertet, wenn die float32-Vektoren vorliegen.
+**IDX-030 MUST [V]** Vectors are stored either as float32 or as int8 (scale per vector). With int8, the best
+candidates can optionally be re-scored with float32 if the float32 vectors are present.
 
-**IDX-031 MUSS [V]** Gelöschte Einträge werden markiert und durch Verdichtung entfernt; Verdichtung
-läuft auf Aufruf oder automatisch ab einem Anteil gelöschter Einträge.
+**IDX-031 MUST [V]** Deleted entries are marked and removed by compaction; compaction runs on request or
+automatically above a share of deleted entries.
 
-## Persistenz
+## Persistence
 
-**IDX-040 MUSS [V]** Speichern und Laden in eine Datei pro Index (oder ein Verzeichnis mit einer Datei pro
-Namespace, wählbar). Versioniertes Format mit Prüfsumme.
+**IDX-040 MUST [V]** Save and load to one file per index (or a directory with one file per namespace,
+selectable). Versioned format with a checksum.
 
-**IDX-041 MUSS [V]** Atomares Speichern: Schreiben in temporäre Datei, dann umbenennen. Ein Absturz
-während des Speicherns hinterlässt den vorherigen gültigen Stand.
+**IDX-041 MUST [V]** Atomic saving: write to a temporary file, then rename. A crash during saving leaves the
+previous valid state.
 
-**IDX-042 MUSS [V]** Deterministische Ausgabe: gleicher Inhalt, gleiche Datei (stabile Reihenfolge).
-*Abweichung seit v0.9 (ADR-010):* Namespaces mit HNSW-Graph werden in Speicherreihenfolge mit Graph
-geschrieben; ihre Datei hängt auch von der Einfügereihenfolge ab. Namespaces ohne Graph bleiben
-byteidentisch.
+**IDX-042 MUST [V]** Deterministic output: same content, same file (stable order).
+*Deviation since v0.9 (ADR-010):* namespaces with an HNSW graph are written in memory order together with the
+graph; their file also depends on the insertion order. Namespaces without a graph stay byte-identical.
 
-**IDX-043 MUSS [V]** Neuaufbau: Eine Funktion baut einen Index aus einer Folge von (Kennung, Text,
-Metadaten) und einem Encoder neu auf (LP-5). Fortschritt und Abbruch über `context.Context`.
+**IDX-043 MUST [V]** Rebuild: a function rebuilds an index from a sequence of (identifier, text, metadata)
+and an encoder (LP-5). Progress and cancellation via `context.Context`.
 
-**IDX-044 MUSS [V]** Laden prüft Format, Version, Prüfsumme und Modellkennung; beschädigte Dateien
-liefern einen Fehler, nie eine Panik. Fuzz-Tests für den Lader.
+**IDX-044 MUST [V]** Loading checks format, version, checksum and model identifier; damaged files return an
+error, never a panic. Fuzz tests for the loader.
 
-## Leistung
+## Performance
 
-**IDX-050 SOLL [V]** Ziele auf einem Apple M1 (im Meilenstein messen und festschreiben):
-exakte Suche in 10.000 Vektoren × 384 Dimensionen unter 1 ms; HNSW-Suche in 100.000 Vektoren unter 1 ms;
-Laden von 100.000 Vektoren unter 200 ms.
+**IDX-050 SHOULD [V]** Targets on an Apple M1 (measured and fixed in the milestone): exact search over
+10,000 vectors × 384 dimensions under 1 ms; HNSW search over 100,000 vectors under 1 ms; loading 100,000
+vectors under 200 ms.

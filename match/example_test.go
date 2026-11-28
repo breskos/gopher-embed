@@ -11,8 +11,8 @@ import (
 
 func ExampleGazetteer() {
 	g, err := match.NewGazetteer(match.GazetteerOptions{
-		TypeOrder: []string{"person", "ort"},
-		Declined:  []string{"ort"}, // "Goldener Hirsch" → "zum Goldenen Hirschen"
+		TypeOrder: []string{"person", "place"},
+		Declined:  []string{"place"}, // "Goldener Hirsch" → "zum Goldenen Hirschen"
 	})
 	if err != nil {
 		panic(err)
@@ -21,7 +21,7 @@ func ExampleGazetteer() {
 		match.Entry{ID: "lea", Type: "person", Name: "Lea Brandt", Variants: []string{"Lea", "Brandt"}},
 		match.Entry{ID: "jonas-w", Type: "person", Name: "Jonas Weber", Variants: []string{"Jonas"}},
 		match.Entry{ID: "jonas-m", Type: "person", Name: "Jonas Müller", Variants: []string{"Jonas"}},
-		match.Entry{ID: "hirsch", Type: "ort", Name: "Goldener Hirsch"},
+		match.Entry{ID: "hirsch", Type: "place", Name: "Goldener Hirsch"},
 	)
 	if err != nil {
 		panic(err)
@@ -36,7 +36,7 @@ func ExampleGazetteer() {
 	// Output:
 	// "Leas" at 0: lea (person)
 	// "Jonas'" at 19: jonas-m (person) jonas-w (person)
-	// "Goldenen Hirschen" at 39: hirsch (ort)
+	// "Goldenen Hirschen" at 39: hirsch (place)
 }
 
 func ExampleGazetteer_fuzzy() {
