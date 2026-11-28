@@ -200,3 +200,94 @@ func (m Model) File(name string) string {
 	}
 	return ""
 }
+
+// NLIModel is the NLI model of OFE-04 (DeBERTa-v2 architecture, MIT
+// license). Keep in sync with NLI_MODEL in scripts/reference/generate.py.
+var NLIModel = Model{"mdeberta-v3-base-xnli", "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7", "b5113eb38ab63efdd7f280f8c144ea8b13f978ce"}
+
+// NLIMeta describes the NLI reference file of a model.
+type NLIMeta struct {
+	Model        string   `json:"model"`
+	Revision     string   `json:"revision"`
+	Labels       []string `json:"labels"`
+	Pairs        int      `json:"pairs"`
+	Accuracy     float64  `json:"accuracy"`
+	Precision    float64  `json:"precision"`
+	Recall       float64  `json:"recall"`
+	F1           float64  `json:"f1"`
+	HiddenPair   int      `json:"hidden_pair"`
+	HiddenLayers []int    `json:"hidden_layers"`
+}
+
+// NLIRow is one sentence pair with its gold label (1 = paraphrase), the
+// token IDs of the Python tokenizer and the logits of transformers.
+type NLIRow struct {
+	ID        int       `json:"id"`
+	Sentence1 string    `json:"sentence1"`
+	Sentence2 string    `json:"sentence2"`
+	Label     int       `json:"label"`
+	IDs       []int     `json:"ids"`
+	Logits    []float64 `json:"logits"`
+}
+
+// NLIReference reads testdata/reference/nli/<slug>/pawsx-de.jsonl.gz
+// (German PAWS-X test pairs).
+func NLIReference(slug string) (NLIMeta, []NLIRow, error) {
+	path := filepath.Join(ReferenceDir(), "nli", slug, "pawsx-de.jsonl.gz")
+	f, err := os.Open(path)
+	if err != nil {
+		return NLIMeta{}, nil, err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return NLIMeta{}, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	sc := bufio.NewScanner(gz)
+	sc.Buffer(make([]byte, 0, 1<<16), 16<<20)
+	var meta NLIMeta
+	var rows []NLIRow
+	for first := true; sc.Scan(); first = false {
+		if first {
+			var head struct {
+				Meta *NLIMeta `json:"meta"`
+			}
+			if err := json.Unmarshal(sc.Bytes(), &head); err != nil || head.Meta == nil {
+				return meta, nil, fmt.Errorf("%s: first line is not a meta record", path)
+			}
+			meta = *head.Meta
+			continue
+		}
+		var r NLIRow
+		if err := json.Unmarshal(sc.Bytes(), &r); err != nil {
+			return meta, nil, fmt.Errorf("%s: %w", path, err)
+		}
+		rows = append(rows, r)
+	}
+	return meta, rows, sc.Err()
+}
+
+// ReadF32Gz reads a gzip-compressed little-endian float32 array.
+func ReadF32Gz(path string) ([]float32, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	data, err := io.ReadAll(gz)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if len(data)%4 != 0 {
+		return nil, fmt.Errorf("%s: %d bytes is not a float32 array", path, len(data))
+	}
+	out := make([]float32, len(data)/4)
+	for i := range out {
+		out[i] = math.Float32frombits(binary.LittleEndian.Uint32(data[4*i:]))
+	}
+	return out, nil
+}

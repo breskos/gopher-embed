@@ -102,35 +102,8 @@ func (m *Model) forward(ctx context.Context, ws *workspace, inputs []Input, coll
 	// order of the PyTorch implementation.
 	ws.x = grow(ws.x, n*H)
 	x := ws.x
-	for i, in := range inputs {
-		ws.pos = m.positionIDs(ws.pos, in.IDs)
-		pos := ws.pos
-		for t, id := range in.IDs {
-			if id < 0 || id >= c.VocabSize {
-				return nil, fmt.Errorf("%w: input %d token %d has id %d outside the vocabulary", ErrInput, i, t, id)
-			}
-			typ := 0
-			if in.TypeIDs != nil {
-				typ = in.TypeIDs[t]
-			}
-			if typ < 0 || typ >= c.TypeVocabSize {
-				return nil, fmt.Errorf("%w: input %d token %d has type id %d", ErrInput, i, t, typ)
-			}
-			row := x[(offsets[i]+t)*H : (offsets[i]+t+1)*H]
-			te := m.w.tokenType[typ*H : (typ+1)*H]
-			pe := m.w.position[pos[t]*H : (pos[t]+1)*H]
-			if m.w.wordQ != nil {
-				wq, s := m.w.wordQ[id*H:(id+1)*H], m.w.wordScale[id]
-				for k := range row {
-					row[k] = (float32(wq[k])*s + te[k]) + pe[k]
-				}
-			} else {
-				we := m.w.word[id*H : (id+1)*H]
-				for k := range row {
-					row[k] = (we[k] + te[k]) + pe[k]
-				}
-			}
-		}
+	if err := m.embed(ws, x, inputs, offsets); err != nil {
+		return nil, err
 	}
 	layerNorm(x, x, m.w.embLnG, m.w.embLnB, H, c.LayerNormEps)
 	if collect {
@@ -146,7 +119,7 @@ func (m *Model) forward(ctx context.Context, ws *workspace, inputs []Input, coll
 		}
 		l := &m.w.layers[li]
 		l.qkv.apply(qkv, x, n, workers)
-		m.attention(ws, ctxBuf, qkv, inputs, offsets, workers)
+		m.attention(ws, ctxBuf, qkv, l, inputs, offsets, workers)
 		l.attnOut.apply(tmp, ctxBuf, n, workers)
 		residualNorm(x, tmp, l.ln1G, l.ln1B, H, c.LayerNormEps, workers)
 
@@ -162,6 +135,54 @@ func (m *Model) forward(ctx context.Context, ws *workspace, inputs []Input, coll
 	}
 	st.hidden = x
 	return st, nil
+}
+
+// embed writes the embeddings of all inputs to x before LayerNorm. BERT and
+// XLM-R add (word + token type) + position, in the order of the PyTorch
+// implementation; DeBERTa-v2 uses the word embedding alone.
+func (m *Model) embed(ws *workspace, x []float32, inputs []Input, offsets []int) error {
+	c := m.cfg
+	H := c.Hidden
+	deberta := c.Architecture == DebertaV2
+	for i, in := range inputs {
+		var pos []int
+		if !deberta {
+			ws.pos = m.positionIDs(ws.pos, in.IDs)
+			pos = ws.pos
+		}
+		for t, id := range in.IDs {
+			if id < 0 || id >= c.VocabSize {
+				return fmt.Errorf("%w: input %d token %d has id %d outside the vocabulary", ErrInput, i, t, id)
+			}
+			row := x[(offsets[i]+t)*H : (offsets[i]+t+1)*H]
+			if m.w.wordQ != nil {
+				wq, s := m.w.wordQ[id*H:(id+1)*H], m.w.wordScale[id]
+				for k := range row {
+					row[k] = float32(wq[k]) * s
+				}
+			} else {
+				copy(row, m.w.word[id*H:(id+1)*H])
+			}
+			if deberta {
+				// No token types (type_vocab_size 0): type IDs of pairs are
+				// ignored, like transformers does.
+				continue
+			}
+			typ := 0
+			if in.TypeIDs != nil {
+				typ = in.TypeIDs[t]
+			}
+			if typ < 0 || typ >= c.TypeVocabSize {
+				return fmt.Errorf("%w: input %d token %d has type id %d", ErrInput, i, t, typ)
+			}
+			te := m.w.tokenType[typ*H : (typ+1)*H]
+			pe := m.w.position[pos[t]*H : (pos[t]+1)*H]
+			for k := range row {
+				row[k] = (row[k] + te[k]) + pe[k]
+			}
+		}
+	}
+	return nil
 }
 
 // positionIDs returns the position of every token in buf. BERT counts from
@@ -280,11 +301,21 @@ func activate(x []float32, a Activation) {
 // independently and writes the concatenated heads to out ([N, H]). qkv is
 // [N, 3H] with query, key and value side by side. Each (input, head) pair is
 // computed by one goroutine, so the result does not depend on scheduling.
-func (m *Model) attention(ws *workspace, out, qkv []float32, inputs []Input, offsets []int, workers int) {
+//
+// For DeBERTa-v2 the score of query i and key j adds the disentangled
+// terms c2p (query · position key) and p2c (key · position query) of the
+// bucketed distance i - j, and all three are scaled by 1/sqrt(3·dh)
+// (scale_factor 3).
+func (m *Model) attention(ws *workspace, out, qkv []float32, l *layer, inputs []Input, offsets []int, workers int) {
 	H := m.cfg.Hidden
 	heads := m.cfg.Heads
 	dh := H / heads
+	rel := m.cfg.Architecture == DebertaV2
+	span := m.cfg.PositionBuckets
 	scale := float32(1 / math.Sqrt(float64(dh)))
+	if rel {
+		scale = float32(1 / math.Sqrt(float64(dh*3)))
+	}
 	jobs := len(inputs) * heads
 	maxL := 0
 	for _, in := range inputs {
@@ -309,7 +340,12 @@ func (m *Model) attention(ws *workspace, out, qkv []float32, inputs []Input, off
 					maxS := float32(math.Inf(-1))
 					for j := range L {
 						k := qkv[(o+j)*3*H+ko : (o+j)*3*H+ko+dh]
-						s := kernels.Dot(q, k) * scale
+						s := kernels.Dot(q, k)
+						if rel {
+							r := relIndex(m.w.buckets, span, i, j) * H
+							s += kernels.Dot(q, l.posK[r+qo:r+qo+dh]) + kernels.Dot(k, l.posQ[r+qo:r+qo+dh])
+						}
+						s *= scale
 						scores[j] = s
 						maxS = max(maxS, s)
 					}

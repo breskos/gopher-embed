@@ -202,6 +202,7 @@ A test (`go list -deps`) ensures that `match`, `tokenize`, `index` and `pick` do
 | 017 | Name and pattern recognition (v0.7) |
 | 018 | Sentence splitting, grouping and extractive summary (v0.8) |
 | 010 | HNSW parameters, graph persistence, mapping (v0.9) — see ADR-010 (deviation from IDX-042) |
+| 019 | DeBERTa-v2 forward pass and classification head (v0.10) |
 
 ---
 
@@ -475,8 +476,26 @@ Note: examples with gopher-learn need a **separate module** (`examples/go.mod`),
 
 ### v0.10 – More accurate (`rerank`, `nli`)
 
-After decision D8. Classification head on BERT/XLM-R, sentence pairs (TOK-022), reference tests against
-`CrossEncoder` (RNK-001–003), NLI probabilities (RNK-010–013).
+After decision D8 (mDeBERTa-v3, DeBERTa-v2 architecture, ADR-019). Classification head on DeBERTa-v2 and BERT/XLM-R,
+sentence pairs (TOK-022), reference tests against `CrossEncoder` (RNK-001–003), NLI probabilities (RNK-010–013).
+
+**Status v0.9 (2026-11-27):**
+
+| # | Status |
+|---|---|
+| 9.1 | done: HNSW (M, EfConstruction, EfSearch, Seed), sequential build with PCG seed (ADR-010) |
+| 9.2 | done: automatic switch from 5,000 entries per namespace, API unchanged |
+| 9.3 | done: Recall@10 = 1.000 on clustered 100,000 × 384, search 0.58 ms with EfSearch 24 (IDX-050 met, ADR-010) |
+| 9.4 | done: graph stored with format v2, filters and deletion marks in the search; deviation from IDX-042 for namespaces with graph (ADR-010) |
+| 9.5 | done: `LoadOptions.Map`, column blocks aligned, copy on changes |
+
+**Status v0.10 (2026-11-28, in progress):**
+
+| # | Status |
+|---|---|
+| 10.1 | done: DeBERTa-v2 architecture in the encoder (disentangled attention c2p/p2c, logarithmic position buckets, pooler and classifier), `Model.Classify`, `Labels`, `Softmax` (ADR-019). mDeBERTa-v3 (D8) reproduces the transformers logits on the PAWS-X pairs within 1e-4; the tokenizer needed no addition |
+| 10.2 | open: classification head for BERT/XLM-R and `rerank` with reference against `CrossEncoder` (RNK-001–003) |
+| 10.3 | open: package `nli` with premise/hypothesis and probabilities (RNK-010–013) on top of `Classify` |
 
 ### v1.0 – Stable API
 

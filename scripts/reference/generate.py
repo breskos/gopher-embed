@@ -12,6 +12,7 @@ Usage (from the repository root):
     python3 scripts/reference/generate.py tokenize         # testdata/reference/tokenize (downloads tokenizers)
     python3 scripts/reference/generate.py embed            # testdata/reference/embed (downloads models)
     python3 scripts/reference/generate.py loaders          # vocab.txt / SentencePiece / GPT-2 references
+    python3 scripts/reference/generate.py nli              # tiny DeBERTa + mDeBERTa NLI references (downloads)
 
 Formats are described in docs/adr/006-reference-data.md.
 """
@@ -487,6 +488,145 @@ def cmd_embed(args):
         print("wrote", slug)
 
 
+# --- nli (DeBERTa-v2, OFE-04) -----------------------------------------------
+
+# The NLI model of OFE-04 (docs/10-offene-fragen.md); revision pinned (LP-4).
+NLI_MODEL = {
+    "slug": "mdeberta-v3-base-xnli",
+    "repo": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+    "revision": "b5113eb38ab63efdd7f280f8c144ea8b13f978ce",
+}
+# German PAWS-X test split (paraphrase pairs; "may be freely used for any
+# purpose", Google LLC). Exported once to JSONL from the Hugging Face dataset
+# google-research-datasets/paws-x, config "de", split "test".
+PAWSX = os.environ.get("PAWSX_DE_TEST", "/private/tmp/claude-501/nli/pawsx_de_test.parquet")
+
+
+def read_pawsx():
+    import pyarrow.parquet as pq
+
+    rows = pq.read_table(PAWSX).to_pylist()
+    return [{"id": int(r["id"]), "sentence1": r["sentence1"], "sentence2": r["sentence2"], "label": int(r["label"])}
+            for r in rows]
+
+
+def build_tiny_deberta(base, texts):
+    """A tiny DebertaV2ForSequenceClassification with the tiny Unigram
+    tokenizer (ENC-004, ENC-052). Few position buckets so that short inputs
+    already exercise logarithmic bucketing."""
+    import torch
+    from transformers import DebertaV2Config, DebertaV2ForSequenceClassification, PreTrainedTokenizerFast
+
+    model_dir = os.path.join(base, "deberta")
+    os.makedirs(model_dir, exist_ok=True)
+    uni_path = os.path.join(base, "unigram", "tokenizer.json")
+    tok = PreTrainedTokenizerFast(tokenizer_file=uni_path, bos_token="<s>", eos_token="</s>", unk_token="<unk>",
+                                  pad_token="<pad>", cls_token="<s>", sep_token="</s>")
+    tok.model_max_length = 64
+    tok.save_pretrained(model_dir)
+
+    torch.manual_seed(44)
+    config = DebertaV2Config(
+        vocab_size=tok.vocab_size, hidden_size=32, num_hidden_layers=2, num_attention_heads=4,
+        intermediate_size=48, max_position_embeddings=64, type_vocab_size=0, hidden_act="gelu",
+        layer_norm_eps=1e-7, pad_token_id=1, relative_attention=True, position_buckets=8,
+        max_relative_positions=-1, pos_att_type=["p2c", "c2p"], share_att_key=True,
+        norm_rel_ebd="layer_norm", position_biased_input=False, pooler_hidden_size=32,
+        pooler_hidden_act="gelu", pooler_dropout=0, num_labels=3,
+        id2label={0: "entailment", 1: "neutral", 2: "contradiction"},
+        label2id={"entailment": 0, "neutral": 1, "contradiction": 2},
+    )
+    model = DebertaV2ForSequenceClassification(config).eval()
+    with torch.no_grad():
+        for name, p in model.named_parameters():
+            if "LayerNorm.weight" in name:
+                p.normal_(1.0, 0.1)
+            else:
+                p.normal_(0.0, 0.3)
+            p.copy_(p.half().float())  # stored as float16, computed in float32
+    model.half().save_pretrained(model_dir, safe_serialization=True)
+    model.float()
+
+    cases = {}
+    singles = corpus()[:6]
+    pairs = [(f"pair-{i}", tr["query"], tr["similar"]) for i, tr in enumerate(read_jsonl(SIMILARITY)[:4])]
+    for case_id, a, b in [(c, t, None) for c, t in singles] + pairs:
+        enc = tok(a, b, truncation=True, max_length=64, return_tensors="pt")
+        with torch.no_grad():
+            out = model(input_ids=enc["input_ids"], output_hidden_states=True)
+        cases[case_id] = {
+            "input_ids": enc["input_ids"][0].tolist(),
+            "hidden_states": [h[0].tolist() for h in out.hidden_states],
+            "logits": out.logits[0].tolist(),
+        }
+    write_json(os.path.join(model_dir, "reference", "deberta.json"),
+               {"versions": versions(), "model": "tiny-deberta", "cases": cases})
+    print("wrote", model_dir)
+
+
+def cmd_nli(args):
+    """References for the DeBERTa-v2 forward pass (ENC-004, ENC-050)."""
+    import numpy as np
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from transformers.models.deberta_v2.modeling_deberta_v2 import build_relative_position
+
+    torch.set_num_threads(8)
+    base = os.path.join(ROOT, "testdata", "tinymodel")
+    build_tiny_deberta(base, training_texts())
+
+    out_dir = os.path.join(ROOT, "testdata", "reference", "nli", NLI_MODEL["slug"])
+    # Relative position buckets of the real configuration for |i-j| < 512.
+    rel = build_relative_position(512, 1, bucket_size=256, max_position=512)[0, :, 0].tolist()
+    rel_neg = build_relative_position(1, 512, bucket_size=256, max_position=512)[0, 0, :].tolist()
+    write_json(os.path.join(out_dir, "buckets.json"), {
+        "position_buckets": 256, "max_position": 512,
+        "positive": rel, "negative": rel_neg,
+        "layout": "positive[d] = bucket(d), negative[d] = bucket(-d), d = 0..511",
+    })
+
+    tok = AutoTokenizer.from_pretrained(NLI_MODEL["repo"], revision=NLI_MODEL["revision"])
+    model = AutoModelForSequenceClassification.from_pretrained(
+        NLI_MODEL["repo"], revision=NLI_MODEL["revision"], torch_dtype=torch.float32).eval()
+    labels = [model.config.id2label[i] for i in range(model.config.num_labels)]
+    ent = labels.index("entailment")
+    pairs = read_pawsx()
+    rows, tp, fp, fn, correct = [], 0, 0, 0, 0
+    for r in pairs:
+        # One pair at a time, unpadded, as the Go encoder computes it.
+        enc = tok(r["sentence1"], r["sentence2"], truncation=True, max_length=512, return_tensors="pt")
+        with torch.no_grad():
+            logits = model(input_ids=enc["input_ids"]).logits[0].tolist()
+        pred = int(np.argmax(logits))
+        yes, gold = pred == ent, r["label"] == 1
+        correct += yes == gold
+        tp += yes and gold
+        fp += yes and not gold
+        fn += (not yes) and gold
+        rows.append(dict(r, ids=enc["input_ids"][0].tolist(), logits=logits))
+    # Hidden states of the shortest pair after the embeddings, the first and
+    # the last layer, to locate errors (the full stack would be megabytes).
+    short = min(range(len(rows)), key=lambda i: (len(rows[i]["ids"]), i))
+    with torch.no_grad():
+        out = model(input_ids=torch.tensor([rows[short]["ids"]]), output_hidden_states=True)
+    layers = [0, 1, model.config.num_hidden_layers]
+    hs = np.stack([out.hidden_states[l][0].numpy() for l in layers]).astype(np.float32)
+    write_f32_gz(os.path.join(out_dir, "hidden.f32.gz"), hs)
+    prec, rec = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+    meta = {
+        "model": NLI_MODEL["repo"], "revision": NLI_MODEL["revision"], "labels": labels,
+        "dataset": "PAWS-X de test (google-research-datasets/paws-x)", "pairs": len(rows),
+        "accuracy": round(correct / len(rows), 4), "precision": round(prec, 4), "recall": round(rec, 4),
+        "f1": round(2 * prec * rec / max(prec + rec, 1e-9), 4),
+        "paraphrase_rule": "predicted paraphrase = argmax(logits) is entailment",
+        "hidden_pair": short, "hidden_layers": layers,
+        "hidden_file": "hidden.f32.gz: pair hidden_pair, [len(hidden_layers)][tokens][hidden] float32 little-endian",
+        "versions": versions(),
+    }
+    write_jsonl_gz(os.path.join(out_dir, "pawsx-de.jsonl.gz"), meta, rows)
+    print("wrote", out_dir, json.dumps({k: meta[k] for k in ("accuracy", "precision", "recall", "f1")}))
+
+
 # --- tinymodel ---------------------------------------------------------------
 
 
@@ -809,8 +949,9 @@ def main():
     sub.add_parser("loaders", help="references for vocab.txt, sentencepiece.bpe.model and GPT-2 (downloads)")
     sub.add_parser("embed", help="embedding references for candidate models")
     sub.add_parser("compat", help="character tables of tokenizers for package tokenize")
+    sub.add_parser("nli", help="tiny DeBERTa-v2 model and mDeBERTa NLI references (needs the PAWS-X parquet)")
     args = p.parse_args()
-    {"tinymodel": cmd_tinymodel, "tokenize": cmd_tokenize, "embed": cmd_embed, "compat": cmd_compat, "loaders": cmd_loaders}[args.cmd](args)
+    {"tinymodel": cmd_tinymodel, "tokenize": cmd_tokenize, "embed": cmd_embed, "compat": cmd_compat, "loaders": cmd_loaders, "nli": cmd_nli}[args.cmd](args)
 
 
 if __name__ == "__main__":

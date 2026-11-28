@@ -54,6 +54,11 @@ func (m *Model) Quantize() *Model {
 		w.wordQ, w.wordScale = quantizeRows(m.w.word, m.cfg.VocabSize, m.cfg.Hidden)
 		w.word = nil
 	}
+	if m.cfg.Architecture == DebertaV2 {
+		// The position projections follow the quantized query and key
+		// weights, as after Save and Load.
+		w.prepareRelative(m.cfg, m.workerCount())
+	}
 	q.w = &w
 	q.quant = Int8
 	return &q
@@ -131,8 +136,14 @@ func (m *Model) tensorList() []tensorSource {
 	} else {
 		add("embeddings.word.w", w.word)
 	}
-	add("embeddings.position", w.position)
-	add("embeddings.token_type", w.tokenType)
+	if m.cfg.Architecture == DebertaV2 {
+		add("relative.embeddings", w.relEmb)
+		add("relative.ln.g", w.relLnG)
+		add("relative.ln.b", w.relLnB)
+	} else {
+		add("embeddings.position", w.position)
+		add("embeddings.token_type", w.tokenType)
+	}
 	add("embeddings.ln.g", w.embLnG)
 	add("embeddings.ln.b", w.embLnB)
 	for i, l := range w.layers {
@@ -145,6 +156,10 @@ func (m *Model) tensorList() []tensorSource {
 		add(p+"ln1.b", l.ln1B)
 		add(p+"ln2.g", l.ln2G)
 		add(p+"ln2.b", l.ln2B)
+	}
+	if w.classifier != nil {
+		addLinear("head.pooler", *w.pooler)
+		addLinear("head.classifier", *w.classifier)
 	}
 	return ts
 }
@@ -288,8 +303,15 @@ func loadGemb(path string, cfg Config, mmap bool) (w *weights, quant string, err
 	} else {
 		w.word = f32("embeddings.word.w", cfg.VocabSize*H)
 	}
-	w.position = f32("embeddings.position", cfg.MaxPositions*H)
-	w.tokenType = f32("embeddings.token_type", cfg.TypeVocabSize*H)
+	deberta := cfg.Architecture == DebertaV2
+	if deberta {
+		w.relEmb = f32("relative.embeddings", 2*cfg.PositionBuckets*H)
+		w.relLnG = f32("relative.ln.g", H)
+		w.relLnB = f32("relative.ln.b", H)
+	} else {
+		w.position = f32("embeddings.position", cfg.MaxPositions*H)
+		w.tokenType = f32("embeddings.token_type", cfg.TypeVocabSize*H)
+	}
 	w.embLnG = f32("embeddings.ln.g", H)
 	w.embLnB = f32("embeddings.ln.b", H)
 	for i := range cfg.Layers {
@@ -305,8 +327,15 @@ func loadGemb(path string, cfg Config, mmap bool) (w *weights, quant string, err
 			ln2B:    f32(p+"ln2.b", H),
 		}
 	}
+	if _, ok := byName["head.classifier.b"]; ok {
+		pooler, classifier := linearOf("head.pooler", H, H), linearOf("head.classifier", cfg.NumLabels, H)
+		w.pooler, w.classifier = &pooler, &classifier
+	}
 	if len(problems) > 0 {
 		return nil, "", fmt.Errorf("%w: model.gemb: missing or invalid tensors %v", ErrCorruptFile, problems)
+	}
+	if deberta {
+		w.prepareRelative(cfg, runtime.GOMAXPROCS(0))
 	}
 	if unmap != nil {
 		w.mapped = &mapping{}
