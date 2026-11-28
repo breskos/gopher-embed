@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/breskos/gopher-embed/encoder"
+	"github.com/breskos/gopher-embed/stats"
 	"github.com/breskos/gopher-embed/tokenize"
 )
 
@@ -70,6 +71,16 @@ func (m *Model) Classify(ctx context.Context, premise, hypothesis string) (Resul
 // ClassifyBatch classifies several pairs in one call. The result has the same
 // order as pairs. An empty input gives an empty result.
 func (m *Model) ClassifyBatch(ctx context.Context, pairs []Pair) ([]Result, error) {
+	var out []Result
+	err := stats.Time(stats.OpNLI, len(pairs), func() error {
+		var err error
+		out, err = m.classifyBatch(ctx, pairs)
+		return err
+	})
+	return out, err
+}
+
+func (m *Model) classifyBatch(ctx context.Context, pairs []Pair) ([]Result, error) {
 	if len(pairs) == 0 {
 		return nil, nil
 	}

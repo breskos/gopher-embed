@@ -27,6 +27,7 @@ import (
 
 	"github.com/breskos/gopher-embed/encoder"
 	"github.com/breskos/gopher-embed/fetch"
+	"github.com/breskos/gopher-embed/stats"
 	"github.com/breskos/gopher-embed/tokenize"
 )
 
@@ -155,6 +156,16 @@ const batch = 8
 // that pair, not on the other passages. A longer passage is truncated to
 // the model's maximum length. An empty list gives an empty result.
 func (r *Reranker) Score(ctx context.Context, query string, passages []string) ([]float32, error) {
+	var scores []float32
+	err := stats.Time(stats.OpRerank, len(passages), func() error {
+		var err error
+		scores, err = r.score(ctx, query, passages)
+		return err
+	})
+	return scores, err
+}
+
+func (r *Reranker) score(ctx context.Context, query string, passages []string) ([]float32, error) {
 	scores := make([]float32, 0, len(passages))
 	for start := 0; start < len(passages); start += batch {
 		part := passages[start:min(start+batch, len(passages))]

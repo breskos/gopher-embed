@@ -1,0 +1,8 @@
+# Same pins as scripts/reference/requirements.txt (ENC-051).
+torch==2.5.1
+transformers==4.46.3
+safetensors==0.4.5
+tokenizers==0.20.3
+sentencepiece==0.2.0
+protobuf==5.28.3
+numpy==1.26.4

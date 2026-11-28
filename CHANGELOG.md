@@ -5,6 +5,13 @@ before v1.0.0 minor versions may break the API (NFA-042).
 
 ## Unreleased (v0.10)
 
+- `stats` (ADR-022): per-operation speed figures (calls, items, median and 95th percentile
+  over the last 256 calls, items per second, runtime) for `embed`, `rerank` and `nli`,
+  read with `stats.Snapshot()`. `stats.Probe` runs a fixed workload for a comparable
+  measurement. The CLI command `gopher-embed probe` measures the embedding model and the
+  rerankers. See `docs/guide-stats.md`.
+- Experiment scripts for the reranker candidates (`scripts/experiment/rerank`) are in the
+  repository now, without the evaluation data.
 - `rerank` (RNK-001, RNK-002, ADR-021): cross-encoder scores for a query and
   passages, `Score` returns one logit per passage. `Setup(ctx, root, size)` with
   `rerank.Large` (`BAAI/bge-reranker-v2-m3`) or `rerank.Small`
