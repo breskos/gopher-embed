@@ -5,6 +5,12 @@ before v1.0.0 minor versions may break the API (NFA-042).
 
 ## Unreleased (v0.10)
 
+- `nli.Model` (RNK-010, RNK-012, ADR-020): premise and hypothesis classified as
+  entailment, neutral or contradiction, with one probability per label; batch
+  and single results are identical. `nli.Load` rejects models without a
+  classification head. Tested with the tiny DeBERTa model and, when cached, the
+  OFE-04 model.
+- `rerank` (RNK-001–003) not yet built: needs a cross-encoder checkpoint (ADR-020).
 - DeBERTa-v2/v3 architecture in package encoder (ENC-004, ADR-019): disentangled
   attention with c2p and p2c, logarithmic relative position buckets,
   layer-normed relative embeddings. Classification heads (pooler and
