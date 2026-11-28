@@ -187,16 +187,16 @@ func TestNamespaces(t *testing.T) {
 	ix := newIndex(t, Options{Dim: 2})
 	ix.Upsert("lea", Entry{ID: "a", Vector: []float32{1, 0}})
 	ix.Upsert("jonas", Entry{ID: "a", Vector: []float32{0.9, 0.1}}, Entry{ID: "b", Vector: []float32{0, 1}})
-	ix.Upsert("welt", Entry{ID: "x", Vector: []float32{1, 0.05}})
+	ix.Upsert("world", Entry{ID: "x", Vector: []float32{1, 0.05}})
 	q := Query{Vector: []float32{1, 0}, Namespaces: []string{"lea"}, K: 10}
 	got, _ := ix.Search(q)
 	if len(got) != 1 || got[0].Namespace != "lea" {
 		t.Errorf("lea only: %v", ids(got))
 	}
-	q.Namespaces = []string{"welt", "lea", "lea", "nobody"}
+	q.Namespaces = []string{"world", "lea", "lea", "nobody"}
 	got, _ = ix.Search(q)
-	if !sameIDs(got, []Hit{{ID: "a", Namespace: "lea"}, {ID: "x", Namespace: "welt"}}) {
-		t.Errorf("lea+welt: %v", ids(got))
+	if !sameIDs(got, []Hit{{ID: "a", Namespace: "lea"}, {ID: "x", Namespace: "world"}}) {
+		t.Errorf("lea+world: %v", ids(got))
 	}
 	if ns := ix.Namespaces(); len(ns) != 3 || ns[0] != "jonas" {
 		t.Errorf("Namespaces = %v", ns)

@@ -14,7 +14,8 @@ Early development. Implemented and tested: `vec`, kernels and file container (v0
 sentence-transformers within 1e-6 for multilingual-e5-small and paraphrase-multilingual-MiniLM-L12-v2.
 int8 packages (`gopher-embed quantize`, v0.4) need 137 MB instead of 471 MB at the same quality.
 The vector index (`index`, v0.5) keeps one namespace per character, filters by metadata during the
-search and saves atomically. `pick` (v0.6) scores, deduplicates and diversifies candidates, fits them
+search and saves atomically. From 5,000 entries per namespace it uses an HNSW graph (v0.9, see
+[`docs/adr/010-hnsw.md`](docs/adr/010-hnsw.md)). `pick` (v0.6) scores, deduplicates and diversifies candidates, fits them
 into token budgets and caches LLM results semantically; see
 [`docs/guide-retrieval.md`](docs/guide-retrieval.md). How to fetch, quantize and check a model is in
 [`docs/guide-model.md`](docs/guide-model.md). `match` (v0.7) finds known names in German and English
@@ -44,8 +45,8 @@ The default model is `intfloat/multilingual-e5-small` (MIT license, commercial u
 license notice when you distribute the model files). See `docs/adr/009-default-model.md`. The requirements live in [`docs/`](docs), the build order in
 [`docs/11-roadmap.md`](docs/11-roadmap.md) and the execution plan in
 [`docs/12-execution-plan.md`](docs/12-execution-plan.md). Measured performance is in
-[`docs/performance.md`](docs/performance.md). The requirements are written in German, code and code
-documentation will be in English.
+[`docs/performance.md`](docs/performance.md). All documentation and code are in English; the
+requirement documents use requirement IDs (see `CLAUDE.md`).
 
 | Package | Purpose |
 | --- | --- |

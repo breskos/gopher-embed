@@ -3,7 +3,7 @@
 This guide shows how the packages fit together to fill a prompt with the
 right memories of a character (NFA-041). It uses the defaults of urbs42:
 model `multilingual-e5-small`, one index namespace per character plus a
-shared `welt` namespace, an index directory with one file per namespace.
+shared `world` namespace, an index directory with one file per namespace.
 
 ## 1. Model and index
 
@@ -37,7 +37,7 @@ err = ix.SaveDir("data/index") // writes only changed namespaces
 q, err := m.EmbedOne(ctx, "Was ist mit Jonas' Arbeit?", embed.Query)
 hits, err := ix.Search(index.Query{
     Vector:     q,
-    Namespaces: []string{"lea", "welt"}, // Lea never sees Jonas' memories
+    Namespaces: []string{"lea", "world"}, // Lea never sees Jonas' memories
     K:          50,                      // more than fits; pick decides
     Filter:     index.Ne("art", index.String("geheim")),
     ModelID:    m.ModelID(),

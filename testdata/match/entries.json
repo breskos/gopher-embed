@@ -4,10 +4,10 @@
   {"ID": "jonas_m", "Type": "person", "Name": "Jonas Müller", "Variants": ["Jonas"]},
   {"ID": "hp", "Type": "person", "Name": "Hans-Peter Meier", "Variants": ["Hans-Peter", "Meier"]},
   {"ID": "greta", "Type": "person", "Name": "Greta Schulze", "Variants": ["Greta", "Schulze"]},
-  {"ID": "baeckerei", "Type": "betrieb", "Name": "Bäckerei Schulze", "Variants": ["Schulze"]},
-  {"ID": "krone", "Type": "ort", "Name": "Café Krone"},
-  {"ID": "hirsch", "Type": "ort", "Name": "Goldener Hirsch"},
-  {"ID": "muehle", "Type": "ort", "Name": "Alte Mühle"},
-  {"ID": "markt", "Type": "ort", "Name": "Marktplatz"},
-  {"ID": "georg", "Type": "ort", "Name": "St. Georg"}
+  {"ID": "baeckerei", "Type": "business", "Name": "Bäckerei Schulze", "Variants": ["Schulze"]},
+  {"ID": "krone", "Type": "place", "Name": "Café Krone"},
+  {"ID": "hirsch", "Type": "place", "Name": "Goldener Hirsch"},
+  {"ID": "muehle", "Type": "place", "Name": "Alte Mühle"},
+  {"ID": "markt", "Type": "place", "Name": "Marktplatz"},
+  {"ID": "georg", "Type": "place", "Name": "St. Georg"}
 ]
