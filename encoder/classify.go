@@ -53,7 +53,11 @@ func (m *Model) Classify(ctx context.Context, inputs []Input) ([][]float32, erro
 	pooled := make([]float32, len(inputs)*H)
 	workers := m.workerCount()
 	m.w.pooler.apply(pooled, cls, len(inputs), workers)
-	activate(pooled, m.cfg.PoolerActivation)
+	if m.cfg.Architecture == XLMRoberta {
+		tanhInPlace(pooled) // RobertaClassificationHead always uses tanh (ADR-021)
+	} else {
+		activate(pooled, m.cfg.PoolerActivation)
+	}
 	block := make([]float32, len(inputs)*nl)
 	m.w.classifier.apply(block, pooled, len(inputs), workers)
 	out := make([][]float32, len(inputs))
@@ -61,6 +65,13 @@ func (m *Model) Classify(ctx context.Context, inputs []Input) ([][]float32, erro
 		out[i] = block[i*nl : (i+1)*nl : (i+1)*nl]
 	}
 	return out, nil
+}
+
+// tanhInPlace applies tanh elementwise, computed in float64.
+func tanhInPlace(x []float32) {
+	for i, v := range x {
+		x[i] = float32(math.Tanh(float64(v)))
+	}
 }
 
 // Softmax returns the probabilities of logits, computed in float64.

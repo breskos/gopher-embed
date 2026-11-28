@@ -110,6 +110,15 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 		specs["classifier.weight"] = spec{&head[2], []int{c.NumLabels, H}}
 		specs["classifier.bias"] = spec{&head[3], []int{c.NumLabels}}
 	}
+	// XLM-R sequence classification (RobertaClassificationHead, ADR-021):
+	// dense and tanh on the first token, then out_proj. The dense layer is
+	// stored in the pooler slot, out_proj in the classifier slot.
+	if _, ok := f.Tensor("classifier.out_proj.weight"); ok && c.Architecture == XLMRoberta {
+		specs["classifier.dense.weight"] = spec{&head[0], []int{H, H}}
+		specs["classifier.dense.bias"] = spec{&head[1], []int{H}}
+		specs["classifier.out_proj.weight"] = spec{&head[2], []int{c.NumLabels, H}}
+		specs["classifier.out_proj.bias"] = spec{&head[3], []int{c.NumLabels}}
+	}
 	q := make([][]float32, c.Layers*6) // query/key/value weight and bias per layer
 	type dense struct{ outW, outB, upW, upB, downW, downB []float32 }
 	tmp := make([]dense, c.Layers)
