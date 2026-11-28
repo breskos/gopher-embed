@@ -1,6 +1,6 @@
 # ADR-020: NLI package and deferred reranker
 
-Status: accepted (2026-11-28)
+Status: accepted (2026-11-28); the deferral of `rerank` is superseded by ADR-021
 
 ## Context
 

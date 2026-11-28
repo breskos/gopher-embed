@@ -291,3 +291,48 @@ func ReadF32Gz(path string) ([]float32, error) {
 	}
 	return out, nil
 }
+
+// BGEReranker is the large reranker of RNK-001 (XLM-R large architecture,
+// MIT license). Keep in sync with scripts/experiment/rerank/reference.py
+// and the rerank package.
+var BGEReranker = Model{"bge-reranker-v2-m3", "BAAI/bge-reranker-v2-m3", "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"}
+
+// MMARCOReranker is the small reranker of RNK-001 (XLM-R base-sized
+// architecture, MIT license). Keep in sync with scripts/experiment/rerank/reference.py
+// and the rerank package.
+var MMARCOReranker = Model{"mmarco-mminilmv2-l12-h384-v1", "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "1427fd652930e4ba29e8149678df786c240d8825"}
+
+// RerankPair is one (query, passage) pair of a reranker reference file with
+// the token IDs of the Python tokenizer and the logits of transformers.
+type RerankPair struct {
+	Query   string    `json:"query"`
+	Passage string    `json:"passage"`
+	IDs     []int     `json:"ids"`
+	Logits  []float64 `json:"logits"`
+}
+
+// RerankMeta describes a reranker reference file.
+type RerankMeta struct {
+	Model        string            `json:"model"`
+	Revision     string            `json:"revision"`
+	NumLabels    int               `json:"num_labels"`
+	Architecture string            `json:"architecture"`
+	Versions     map[string]string `json:"versions"`
+}
+
+// RerankReference reads testdata/reference/rerank/<slug>.json.
+func RerankReference(slug string) (RerankMeta, []RerankPair, error) {
+	path := filepath.Join(ReferenceDir(), "rerank", slug+".json")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return RerankMeta{}, nil, err
+	}
+	var doc struct {
+		Meta  RerankMeta   `json:"meta"`
+		Pairs []RerankPair `json:"pairs"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return RerankMeta{}, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return doc.Meta, doc.Pairs, nil
+}

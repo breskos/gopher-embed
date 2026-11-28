@@ -47,7 +47,7 @@ jobs:
       # Real models are not available here, so their tests skip; they run
       # in the "reference" job (too slow under the race detector anyway).
       - name: test with race detector
-        run: go test -race -count=1 ./...
+        run: go test -race -count=1 -timeout 60m ./...
 
   # Reference tests against real model files (TOK-030, ENC-050, ENC-053,
   # NFA-031). The files
@@ -69,7 +69,7 @@ jobs:
       - name: fetch model files
         run: scripts/ci/fetch-models.sh "$GOPHER_EMBED_HF_CACHE"
       - name: reference tests
-        run: go test -count=1 -run 'Reference|GermanQuality|QuantizationQuality' ./...
+        run: go test -count=1 -timeout 60m -run 'Reference|GermanQuality|QuantizationQuality' ./...
 
   coverage:
     runs-on: ubuntu-latest
@@ -114,7 +114,7 @@ jobs:
         with:
           go-version: stable
       - name: tests on linux/386
-        run: GOARCH=386 go test -count=1 ./...
+        run: GOARCH=386 go test -count=1 -timeout 60m ./...
 
   fuzz:
     runs-on: ubuntu-latest
@@ -141,9 +141,9 @@ jobs:
           go-version: stable
       - name: benchmarks on base and head
         run: |
-          go test -run '^$' -bench . -count 6 ./... > /tmp/head.txt
+          go test -timeout 60m -run '^$' -bench . -count 6 ./... > /tmp/head.txt
           git checkout -q ${{ github.event.pull_request.base.sha }}
-          go test -run '^$' -bench . -count 6 ./... > /tmp/base.txt || true
+          go test -timeout 60m -run '^$' -bench . -count 6 ./... > /tmp/base.txt || true
           git checkout -q ${{ github.sha }}
       - name: compare
         run: go run golang.org/x/perf/cmd/benchstat@latest /tmp/base.txt /tmp/head.txt | tee -a "$GITHUB_STEP_SUMMARY"

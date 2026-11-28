@@ -72,7 +72,7 @@ type Config struct {
 
 	// Classification head (pooler and classifier), if the checkpoint has one:
 	// the number of labels and the pooler activation. NumLabels is zero for
-	// plain encoders.
+	// plain BERT encoders.
 	NumLabels        int
 	PoolerActivation Activation
 }
@@ -159,7 +159,6 @@ func ParseConfig(data []byte) (Config, error) {
 		}); err != nil {
 			return Config{}, err
 		}
-		c.NumLabels = len(v.ID2Label)
 		act := v.PoolerHiddenAct
 		if act == "" {
 			act = "gelu" // default of DebertaV2Config
@@ -167,6 +166,10 @@ func ParseConfig(data []byte) (Config, error) {
 		if c.PoolerActivation, err = parseActivation("pooler_hidden_act", act); err != nil {
 			return Config{}, err
 		}
+	}
+	if c.Architecture == DebertaV2 || c.Architecture == XLMRoberta {
+		// Outputs of the classification head (ADR-021 for XLM-R).
+		c.NumLabels = len(v.ID2Label)
 	}
 	if v.PositionEmbeddingType != nil && *v.PositionEmbeddingType != "absolute" {
 		return Config{}, fmt.Errorf("%w: position_embedding_type %q", ErrUnsupportedArchitecture, *v.PositionEmbeddingType)
