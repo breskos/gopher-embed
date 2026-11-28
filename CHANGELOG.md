@@ -5,12 +5,25 @@ before v1.0.0 minor versions may break the API (NFA-042).
 
 ## Unreleased (v0.10)
 
+- `rerank` (RNK-001, RNK-002, ADR-021): cross-encoder scores for a query and
+  passages, `Score` returns one logit per passage. `Setup(ctx, root, size)` with
+  `rerank.Large` (`BAAI/bge-reranker-v2-m3`) or `rerank.Small`
+  (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`), each at a pinned commit, downloaded
+  once with `fetch.Ensure`. `ParseSize` for a command-line switch. Measured on German
+  data: GermanDPR nDCG@10 0.864 (Large) and 0.830 (Small), PAWS-X 0.950 and 0.922
+  (`docs/guide-rerank.md`).
+- XLM-R sequence classification head in package encoder (ADR-021): the
+  `RobertaClassificationHead` (dense, tanh, out_proj) of
+  `XLMRobertaForSequenceClassification` checkpoints. Logits match transformers
+  within 1e-4 for both rerankers (`TestReferenceRerankModels`).
+- Package `fetch` (API-020, ADR-021): `Package` downloads a model package at a
+  revision, `Ensure` only when the directory does not hold the pinned commit.
+  The `fetch` command uses it.
 - `nli.Model` (RNK-010, RNK-012, ADR-020): premise and hypothesis classified as
   entailment, neutral or contradiction, with one probability per label; batch
   and single results are identical. `nli.Load` rejects models without a
   classification head. Tested with the tiny DeBERTa model and, when cached, the
   OFE-04 model.
-- `rerank` (RNK-001–003) not yet built: needs a cross-encoder checkpoint (ADR-020).
 - DeBERTa-v2/v3 architecture in package encoder (ENC-004, ADR-019): disentangled
   attention with c2p and p2c, logarithmic relative position buckets,
   layer-normed relative embeddings. Classification heads (pooler and
