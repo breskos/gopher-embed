@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.9)
+## v0.9 (2026-11-28)
 
 - Approximate search: HNSW graph per namespace from 5,000 live entries
   (IDX-021, IDX-023, ADR-010). Parameters M, EfConstruction, EfSearch and seed;
