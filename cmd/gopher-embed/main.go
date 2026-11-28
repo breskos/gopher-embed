@@ -29,6 +29,7 @@ Commands:
   embed <package>     read texts (one per line) from stdin, write JSON lines
   quantize <pkg> <dst> write an int8 copy of a package and report its quality
   bench <package>     measure load time, memory, latency and throughput
+  probe [flags]       measure embedding and reranking speed on fixed workloads
   index <pkg> <index> build an index from JSON lines on stdin
   search <index> <pkg> "query"  search an index
   inspect <index>     show model, namespaces and sizes of an index
@@ -69,6 +70,8 @@ func run(ctx context.Context, args []string, e env) int {
 		err = cmdManifest(args[1:], e)
 	case "embed":
 		err = cmdEmbed(ctx, args[1:], e)
+	case "probe":
+		err = cmdProbe(ctx, args[1:], e)
 	case "index":
 		err = cmdIndex(ctx, args[1:], e)
 	case "search":

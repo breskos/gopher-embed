@@ -22,7 +22,20 @@ Measured on German test sets (CPU, fp32, nDCG@10):
 | Large | 0.864 | 0.950 | 0.21 s |
 | Small | 0.830 | 0.922 | 0.05 s |
 
-\* One run on a shared CPU, for orientation only. Measure on your own hardware.
+\* One run on a shared CPU (Python, PyTorch), for orientation only. Measure on your own hardware.
+
+Go (`rerank` package, `TestQualityEval`, M1, 8 cores), on the first 20 GermanDPR queries with the
+top-20 candidates of e5-small (the full 300-query run did not finish within the test time limit):
+
+| Size | nDCG@10 (20 queries) | Time per pair (GermanDPR passages) |
+| --- | --- | --- |
+| Small | 0.730 | 0.56 s |
+| Large | not finished: more than 30 minutes for 20 queries | more than 4.5 s |
+
+The Python result for the same first 300 queries is in the table above; the Go figure uses only 20
+queries and is not comparable with it. Long passages are the main cost: the probe in
+[guide-stats.md](guide-stats.md) uses short sentences and runs about 15 times faster.
+Open: the Go forward pass is slower than PyTorch on long inputs (see `docs/guide-stats.md`).
 
 Use Large when quality matters most and the list is short. Use Small on machines where
 Large is too slow or too large in memory.

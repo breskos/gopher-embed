@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/breskos/gopher-embed/encoder"
+	"github.com/breskos/gopher-embed/stats"
 	"github.com/breskos/gopher-embed/tokenize"
 )
 
@@ -204,6 +205,16 @@ func (m *Model) EmbedOne(ctx context.Context, text string, role Role) ([]float32
 // input. Texts are processed in batches of similar length (ENC-023); the
 // embedding of a text does not depend on the batch it is in (ENC-020).
 func (m *Model) Embed(ctx context.Context, texts []string, role Role) ([][]float32, error) {
+	var out [][]float32
+	err := stats.Time(stats.OpEmbed, len(texts), func() error {
+		var err error
+		out, err = m.embed(ctx, texts, role)
+		return err
+	})
+	return out, err
+}
+
+func (m *Model) embed(ctx context.Context, texts []string, role Role) ([][]float32, error) {
 	prefix, err := m.prefix(role)
 	if err != nil {
 		return nil, err
