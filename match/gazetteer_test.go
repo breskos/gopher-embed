@@ -83,7 +83,7 @@ func TestFoldOffsets(t *testing.T) {
 func TestFindBasics(t *testing.T) {
 	g := newGaz(t, GazetteerOptions{},
 		Entry{ID: "lea", Type: "person", Name: "Lea"},
-		Entry{ID: "krone", Type: "ort", Name: "Café Krone"},
+		Entry{ID: "krone", Type: "place", Name: "Café Krone"},
 	)
 	cases := map[string][]string{
 		"Lea":                    {"Lea"},
@@ -142,8 +142,8 @@ func TestFindOffsets(t *testing.T) {
 func TestOverlapAndAmbiguity(t *testing.T) {
 	entries := []Entry{
 		{ID: "lea", Type: "person", Name: "Lea Brandt", Variants: []string{"Lea"}},
-		{ID: "bm", Type: "ort", Name: "Brandt Mkt"},
-		{ID: "brandt-ort", Type: "ort", Name: "Brandt Markt"},
+		{ID: "bm", Type: "place", Name: "Brandt Mkt"},
+		{ID: "brandt-ort", Type: "place", Name: "Brandt Markt"},
 		{ID: "brandt-p", Type: "person", Name: "Brandt Markt"},
 		{ID: "jonas1", Type: "person", Name: "Jonas"},
 		{ID: "jonas2", Type: "person", Name: "Jonas"},
@@ -182,8 +182,8 @@ func TestOverlapAndAmbiguity(t *testing.T) {
 
 // An uninflected name beats an inflected one of the same length.
 func TestExactBeatsInflected(t *testing.T) {
-	g := newGaz(t, GazetteerOptions{Declined: []string{"ort"}},
-		Entry{ID: "leo", Type: "ort", Name: "Leo"},
+	g := newGaz(t, GazetteerOptions{Declined: []string{"place"}},
+		Entry{ID: "leo", Type: "place", Name: "Leo"},
 		Entry{ID: "leon", Type: "person", Name: "Leon"},
 	)
 	ms := g.Find("Leon und Leos und Leon's")
@@ -198,9 +198,9 @@ func TestExactBeatsInflected(t *testing.T) {
 
 // MAT-005: declined place names.
 func TestDeclension(t *testing.T) {
-	g := newGaz(t, GazetteerOptions{Declined: []string{"ort"}},
-		Entry{ID: "h", Type: "ort", Name: "Goldener Hirsch"},
-		Entry{ID: "m", Type: "ort", Name: "Alte Mühle"},
+	g := newGaz(t, GazetteerOptions{Declined: []string{"place"}},
+		Entry{ID: "h", Type: "place", Name: "Goldener Hirsch"},
+		Entry{ID: "m", Type: "place", Name: "Alte Mühle"},
 		Entry{ID: "p", Type: "person", Name: "Peter Alt"},
 	)
 	for text, want := range map[string]string{
@@ -473,7 +473,7 @@ func checkMatches(t *testing.T, text string, ms []Match) {
 
 func FuzzFind(f *testing.F) {
 	entries := loadEntries(f)
-	g := newGaz(f, GazetteerOptions{Declined: []string{"ort"}, Fuzzy: true, Phonetic: true}, entries...)
+	g := newGaz(f, GazetteerOptions{Declined: []string{"place"}, Fuzzy: true, Phonetic: true}, entries...)
 	for _, l := range loadCorpus(f) {
 		f.Add(l.Text)
 	}

@@ -5,8 +5,8 @@ amounts, times. The package is rule-based, fast and needs no model.
 
 ## Gazetteer
 
-**MAT-001 MUST [V]** Directory of known entries: identifier, type (free to choose, e.g. `person`, `ort`
-(place), `betrieb` (business)), main form, variants (nicknames, abbreviations, first and last name separately).
+**MAT-001 MUST [V]** Directory of known entries: identifier, type (free to choose, e.g. `person`, `place`
+(place), `business` (business)), main form, variants (nicknames, abbreviations, first and last name separately).
 
 **MAT-002 MUST [V]** Find all occurrences in a text in one pass (Aho-Corasick), with byte and rune offsets,
 type and identifier.

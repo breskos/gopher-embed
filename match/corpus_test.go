@@ -75,8 +75,8 @@ func loadCorpus(t testing.TB) []corpusLine {
 func corpusGazetteer(t testing.TB, l *Language, fuzzy bool) *Gazetteer {
 	g, err := NewGazetteer(GazetteerOptions{
 		Language:  l,
-		TypeOrder: []string{"person", "betrieb", "ort"},
-		Declined:  []string{"betrieb", "ort"},
+		TypeOrder: []string{"person", "business", "place"},
+		Declined:  []string{"business", "place"},
 		Fuzzy:     fuzzy,
 	})
 	if err != nil {

@@ -21,7 +21,7 @@ type Entry struct {
 	// ID identifies the entry; adding an entry with an existing ID
 	// replaces it.
 	ID string
-	// Type is free to choose, such as "person", "ort" or "betrieb".
+	// Type is free to choose, such as "person", "place" or "business".
 	Type string
 	// Name is the main form ("Lea Brandt").
 	Name string

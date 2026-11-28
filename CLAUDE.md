@@ -21,9 +21,9 @@ These documents are the result of requirements engineering. Build the library on
 6. `docs/05-match.md` – name and pattern recognition
 7. `docs/06-summarize.md` – sentence splitting, grouping, extractive summarization
 8. `docs/07-rerank-nli.md` – cross-encoder and entailment model (extension)
-9. `docs/08-api-und-integration.md` – public API, CLI, model management, integration into urbs42
-10. `docs/09-nichtfunktional.md` – performance, robustness, tests, license
-11. `docs/10-offene-fragen.md` – open questions
+9. `docs/08-api-and-integration.md` – public API, CLI, model management, integration into urbs42
+10. `docs/09-non-functional.md` – performance, robustness, tests, license
+11. `docs/10-open-questions.md` – open questions
 12. `docs/11-roadmap.md` – milestones
 13. `docs/12-execution-plan.md` – execution plan: findings, decisions needed, work packages per milestone
 
@@ -37,7 +37,7 @@ These documents are the result of requirements engineering. Build the library on
 ## Working method
 
 - Work incrementally along `docs/11-roadmap.md`. Every milestone is runnable, tested and documented.
-- Do not decide open points from `docs/10-offene-fragen.md` silently. Ask, or make them configurable.
+- Do not decide open points from `docs/10-open-questions.md` silently. Ask, or make them configurable.
 - Record architecture decisions briefly in `docs/adr/NNN-title.md` (context, decision, consequences).
 - Correctness is measured against reference implementations (Hugging Face `tokenizers`,
   `sentence-transformers`). Reference values are generated once in Python and checked in as test data;
