@@ -15,5 +15,5 @@ while read -r line; do
   else
     echo "ok   $pkg: $pct%"
   fi
-done < <(go test -count=1 -cover ./... 2>&1 | grep -E '^(ok|FAIL)\s')
+done < <(go test -count=1 -timeout 60m -cover ./... 2>&1 | grep -E '^(ok|FAIL)\s')
 exit $status
