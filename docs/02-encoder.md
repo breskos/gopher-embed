@@ -1,123 +1,120 @@
 # 02 – Encoder (`encoder`, `vec`)
 
-Der Encoder rechnet die Vorwärtsrechnung eines Transformer-Encoders und erzeugt Satz-Embeddings.
+The encoder computes the forward pass of a transformer encoder and produces sentence embeddings.
 
-## Architekturen
+## Architectures
 
-**ENC-001 MUSS [V]** BERT-Architektur (`BertModel`): Wort-, Positions- und Token-Typ-Embeddings,
-LayerNorm, Multi-Head-Self-Attention, Feed-Forward, Residualverbindungen.
+**ENC-001 MUST [V]** BERT architecture (`BertModel`): word, position and token-type embeddings,
+LayerNorm, multi-head self-attention, feed-forward, residual connections.
 
-**ENC-002 MUSS [V]** XLM-RoBERTa-Architektur (`XLMRobertaModel`), inklusive der Positions-IDs ab
-`padding_idx + 1` und ohne Token-Typ-Abhängigkeit, wie in der Referenz.
+**ENC-002 MUST [V]** XLM-RoBERTa architecture (`XLMRobertaModel`), including the position IDs starting at
+`padding_idx + 1` and without token-type dependence, as in the reference.
 
-**ENC-003 MUSS [V]** Alle relevanten Werte kommen aus `config.json`: Schichtanzahl, verdeckte Größe,
-Köpfe, Zwischengröße, Aktivierung (`gelu` exakt mit erf, `gelu_new`/tanh-Näherung, `relu`),
-`layer_norm_eps`, maximale Positionen, Vokabulargröße. Nicht unterstützte Werte führen beim Laden zu
-einem klaren Fehler.
+**ENC-003 MUST [V]** All relevant values come from `config.json`: number of layers, hidden size,
+heads, intermediate size, activation (`gelu` exact with erf, `gelu_new`/tanh approximation, `relu`),
+`layer_norm_eps`, maximum positions, vocabulary size. Unsupported values cause a clear error when loading.
 
-**ENC-004 SOLL [V]** Erweiterbar für weitere Architekturen (z. B. NomicBERT, GTE mit RoPE), ohne die
-bestehenden zu verändern.
+**ENC-004 SHOULD [V]** Extensible to further architectures (e.g. NomicBERT, GTE with RoPE) without
+changing the existing ones.
 
-## Gewichte
+## Weights
 
-**ENC-010 MUSS [V]** Laden aus `safetensors` (float32, float16, bfloat16; Umrechnung in float32 beim
-Laden). Eigener Parser, ohne Fremdpaket.
+**ENC-010 MUST [V]** Loading from `safetensors` (float32, float16, bfloat16; converted to float32 when
+loading). Own parser, without a third-party package.
 
-**ENC-011 MUSS [V]** Prüfung beim Laden: alle erwarteten Tensoren vorhanden, Formen passen zur
-Konfiguration, keine NaN- oder Unendlich-Werte. Fehlende oder überzählige Tensoren werden mit Namen gemeldet.
+**ENC-011 MUST [V]** Checks when loading: all expected tensors present, shapes match the configuration,
+no NaN or infinity values. Missing or surplus tensors are reported by name.
 
-**ENC-012 MUSS [V]** Eigenes kompaktes Binärformat für bereits quantisierte Modelle (Version im Kopf,
-Prüfsumme), damit int8-Modelle schnell und klein geladen werden.
+**ENC-012 MUST [V]** Own compact binary format for already quantized models (version in the header,
+checksum), so that int8 models load quickly and stay small.
 
-**ENC-013 SOLL [V]** Speichersparendes Laden über Memory-Mapping, wo das Betriebssystem es erlaubt,
-mit Rückfall auf normales Lesen.
-*Umgesetzt in v0.6.1 (ADR-016):* `model.gemb` wird unter macOS, Linux und BSD eingeblendet, sonst
-gelesen; `encoder.WithoutMemoryMap()` erzwingt Lesen. Der Index wird noch gelesen (v0.9).
+**ENC-013 SHOULD [V]** Memory-saving loading through memory mapping, where the operating system allows it,
+with a fallback to normal reading.
+*Implemented in v0.6.1 (ADR-016):* `model.gemb` is mapped on macOS, Linux and BSD, otherwise read;
+`encoder.WithoutMemoryMap()` forces reading. The index is still read (v0.9).
 
-## Rechnung
+## Computation
 
-**ENC-020 MUSS [V]** Aufmerksamkeitsmaske wird korrekt angewendet; aufgefüllte Positionen beeinflussen
-das Ergebnis nicht. Ein Text liefert einzeln und im Stapel dasselbe Embedding.
+**ENC-020 MUST [V]** The attention mask is applied correctly; padded positions do not affect the result.
+One text gives the same embedding alone and in a batch.
 
-**ENC-021 MUSS [V]** Pooling: Mittelwert über gültige Tokens, CLS-Token, und Konfiguration aus
-`modules.json`/`1_Pooling/config.json` von sentence-transformers.
+**ENC-021 MUST [V]** Pooling: mean over valid tokens, CLS token, and configuration from
+`modules.json`/`1_Pooling/config.json` of sentence-transformers.
 
-**ENC-022 MUSS [V]** L2-Normierung optional, Standard laut Modellpaket.
+**ENC-022 MUST [V]** L2 normalization optional, default as set in the model package.
 
-**ENC-023 MUSS [V]** Stapelverarbeitung mit Sortierung nach Länge, damit wenig aufgefüllt werden muss.
-Die Reihenfolge der Ergebnisse entspricht der Eingabe.
+**ENC-023 MUST [V]** Batch processing with sorting by length, so that little padding is needed.
+The order of the results matches the input.
 
-**ENC-024 MUSS [V]** Parallelisierung über alle Kerne (Stapel und große Matrixmultiplikationen), mit
-bit-identischem Ergebnis für jede Anzahl von Kernen (LP-4).
+**ENC-024 MUST [V]** Parallelization over all cores (batches and large matrix multiplications), with a
+bit-identical result for every number of cores (LP-4).
 
-**ENC-025 MUSS [V]** Optimierte Kerne in purem Go: Skalarprodukte mit mehreren Akkumulatoren und FMA,
-cachefreundliche Blockung (vergleichbar mit gopher-learn).
+**ENC-025 MUST [V]** Optimized kernels in pure Go: dot products with several accumulators and FMA,
+cache-friendly blocking (comparable to gopher-learn).
 
-**ENC-026 MUSS [V]** Abbruch über `context.Context` zwischen Schichten und Stapeln.
+**ENC-026 MUST [V]** Cancellation via `context.Context` between layers and batches.
 
-**ENC-027 MUSS [V]** Lange Texte: Kürzen (Standard) oder Zerlegen in überlappende Abschnitte mit
-konfigurierbarer Länge und Überlappung; Abschnitts-Embeddings werden einzeln zurückgegeben oder
-gemittelt, je nach Aufruf.
+**ENC-027 MUST [V]** Long texts: truncation (default) or splitting into overlapping sections with
+configurable length and overlap; section embeddings are returned individually or averaged, depending on the call.
 
-## Rollen und Präfixe
+## Roles and prefixes
 
-**ENC-030 MUSS [V]** Rollen `Query` und `Passage`. Das Modellpaket legt fest, welcher Präfix je Rolle
-vorangestellt wird (z. B. `query: ` und `passage: ` bei E5). Aufrufer müssen Präfixe nicht kennen.
+**ENC-030 MUST [V]** Roles `Query` and `Passage`. The model package determines which prefix is put in front
+for each role (e.g. `query: ` and `passage: ` for E5). Callers do not need to know the prefixes.
 
-**ENC-031 SOLL [V]** Weitere Rollen über das Manifest erweiterbar (z. B. Anweisungspräfixe für
-instruktionsbasierte Modelle).
+**ENC-031 SHOULD [V]** Further roles extensible through the manifest (e.g. instruction prefixes for
+instruction-based models).
 
-## Quantisierung
+## Quantization
 
-**ENC-040 MUSS [V]** int8-Quantisierung der linearen Schichten mit Skalen pro Ausgabekanal; Aktivierungen
-dynamisch pro Zeile quantisiert, Akkumulation in int32.
-*Angepasst in v0.4 (ADR-013):* nur die Gewichte werden int8 gespeichert, gerechnet wird in float32. In reinem Go
-(OFE-03) ist int8×int8 4,5× langsamer als float32; die Gewichtsquantisierung erreicht die Speicherersparnis
-bei fast gleicher Geschwindigkeit und besserer Genauigkeit.
+**ENC-040 MUST [V]** int8 quantization of the linear layers with scales per output channel; activations
+quantized dynamically per row, accumulation in int32.
+*Changed in v0.4 (ADR-013):* only the weights are stored as int8, the arithmetic is done in float32. In pure Go
+(OFE-03), int8×int8 is 4.5× slower than float32; weight quantization achieves the memory saving at almost the
+same speed and with better accuracy.
 
-**ENC-041 MUSS [V]** Auch die Embedding-Tabelle kann int8 gespeichert werden (bei mehrsprachigen
-Modellen ist sie der größte Teil des Modells).
+**ENC-041 MUST [V]** The embedding table can also be stored as int8 (for multilingual models it is the
+largest part of the model).
 
-**ENC-042 MUSS [V]** Qualitätsgrenze: Auf dem Referenzkorpus liegt die Kosinusähnlichkeit zwischen
-int8- und float32-Embedding im Mittel ≥ 0,99 und im schlechtesten Fall ≥ 0,97. Die Rangfolge einer
-Testsuche (Recall@10) weicht um höchstens 2 Prozentpunkte ab.
+**ENC-042 MUST [V]** Quality limit: on the reference corpus, the cosine similarity between int8 and float32
+embeddings is on average ≥ 0.99 and in the worst case ≥ 0.97. The ranking of a test search (Recall@10) may
+differ by at most 2 percentage points.
 
-**ENC-043 MUSS [V]** Quantisieren ist ein Offline-Schritt im CLI-Werkzeug (API), das Ergebnis ein Modell
-im Format aus ENC-012.
+**ENC-043 MUST [V]** Quantization is an offline step in the command-line tool (API); the result is a model
+in the format of ENC-012.
 
-## Korrektheit
+## Correctness
 
-**ENC-050 MUSS [V]** Referenztests gegen sentence-transformers: Für jedes unterstützte Modell liegt im
-float32-Modus die Kosinusähnlichkeit zum Referenzvektor bei ≥ 0,9999, die maximale absolute Abweichung
-pro Komponente unter 1e-4.
+**ENC-050 MUST [V]** Reference tests against sentence-transformers: for every supported model, in float32
+mode, the cosine similarity to the reference vector is ≥ 0.9999, and the maximum absolute deviation per
+component is below 1e-4.
 
-**ENC-051 MUSS [V]** Referenzwerte werden mit einem Skript (`scripts/reference/`, Python) erzeugt und
-als komprimierte Testdaten eingecheckt. Das Skript nennt die verwendeten Versionen.
+**ENC-051 MUST [V]** Reference values are generated with a script (`scripts/reference/`, Python) and checked
+in as compressed test data. The script names the versions used.
 
-**ENC-052 MUSS [V]** Ein kleines Testmodell (zufällig initialisiert, wenige Schichten, wenige KB) liegt im
-Repository, damit Unit-Tests ohne Download laufen. Tests mit echten Modellen laufen in der CI mit
-zwischengespeicherten Modelldateien.
+**ENC-052 MUST [V]** A small test model (randomly initialized, few layers, a few KB) is in the repository,
+so that unit tests run without a download. Tests with real models run in the CI with cached model files.
 
-**ENC-053 MUSS [V]** Qualitätstest Deutsch: eine kleine Sammlung deutscher Satzpaare mit erwarteter
-Rangfolge (ähnlich/unähnlich) als Plausibilitätsprüfung jedes Modells.
+**ENC-053 MUST [V]** German quality test: a small collection of German sentence pairs with the expected
+ranking (similar/dissimilar) as a plausibility check for every model.
 
-## Unterstützte Modelle
+## Supported models
 
-**ENC-060 MUSS [V]** Mindestens eines der folgenden Modelle wird vollständig unterstützt und getestet:
-`intfloat/multilingual-e5-small` (XLM-R, 384 Dimensionen) oder
-`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (XLM-R, 384 Dimensionen).
-Standardmodell ist `multilingual-e5-small` (OFE-01 entschieden [E], ADR-009).
+**ENC-060 MUST [V]** At least one of the following models is fully supported and tested:
+`intfloat/multilingual-e5-small` (XLM-R, 384 dimensions) or
+`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (XLM-R, 384 dimensions).
+The default model is `multilingual-e5-small` (OFE-01 decided [E], ADR-009).
 
-**ENC-061 SOLL [V]** `BAAI/bge-m3` (XLM-R large, 1024 Dimensionen) als größere, genauere Option.
+**ENC-061 SHOULD [V]** `BAAI/bge-m3` (XLM-R large, 1024 dimensions) as a larger, more accurate option.
 
-**ENC-062 SOLL [V]** Ein englisches BERT-Modell (z. B. `all-MiniLM-L6-v2`) als kleiner Referenzfall für BERT.
+**ENC-062 SHOULD [V]** An English BERT model (e.g. `all-MiniLM-L6-v2`) as a small reference case for BERT.
 
-## Paket `vec`
+## Package `vec`
 
-**ENC-070 MUSS [V]** Hilfsfunktionen für `[]float32`: Skalarprodukt, Kosinus, L2-Norm, Normieren,
-Mittelwert, gewichteter Mittelwert, Zentroid, Medoid, Abstand.
+**ENC-070 MUST [V]** Helper functions for `[]float32`: dot product, cosine, L2 norm, normalizing,
+mean, weighted mean, centroid, medoid, distance.
 
-**ENC-071 MUSS [V]** Umwandlung `[]float32` ↔ `[]float64` für gopher-learn, ohne zusätzliche Allokation,
-wenn ein Zielpuffer übergeben wird.
+**ENC-071 MUST [V]** Conversion `[]float32` ↔ `[]float64` for gopher-learn, without additional allocation
+when a target buffer is passed.
 
-**ENC-072 SOLL [V]** int8-Quantisierung einzelner Vektoren (Skala pro Vektor) für den Index (IDX-030).
+**ENC-072 SHOULD [V]** int8 quantization of single vectors (scale per vector) for the index (IDX-030).

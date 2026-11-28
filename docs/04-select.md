@@ -1,58 +1,58 @@
-# 04 – Bewertung, Auswahl, Budget, Cache (`pick`)
+# 04 – Scoring, selection, budget, cache (`pick`)
 
-Paketname `pick` statt `select`, weil `select` ein Go-Schlüsselwort ist (siehe `docs/adr/001-package-name-pick.md`).
+The package is named `pick` instead of `select`, because `select` is a Go keyword (see `docs/adr/001-package-name-pick.md`).
 
-Ein Index liefert Ähnliches. Für einen guten Prompt braucht man mehr: die richtige Mischung aus
-relevant, aktuell und wichtig, ohne Wiederholungen, passend zum Platz im Prompt.
+An index returns what is similar. A good prompt needs more: the right mix of relevant, current and important,
+without repetition, fitting into the space available in the prompt.
 
-## Bewertung
+## Scoring
 
-**SEL-001 MUSS [V]** Kombinierte Bewertung aus Relevanz (Ähnlichkeit), Aktualität und Wichtigkeit mit
-konfigurierbaren Gewichten: `score = w_rel · rel + w_akt · akt + w_wicht · wicht`.
+**SEL-001 MUST [V]** Combined score from relevance (similarity), recency and importance with configurable
+weights: `score = w_rel · rel + w_akt · akt + w_wicht · wicht`.
 
-**SEL-002 MUSS [V]** Aktualität als exponentieller Zerfall mit Halbwertszeit; Bezugszeitpunkt wird
-übergeben (Simulationszeit, nicht Systemzeit).
+**SEL-002 MUST [V]** Recency as exponential decay with a half-life; the reference time is passed in
+(simulation time, not system time).
 
-**SEL-003 MUSS [V]** Jede Komponente wird vor der Gewichtung auf [0, 1] gebracht (Min-Max über die
-Kandidaten oder feste Skala, wählbar).
+**SEL-003 MUST [V]** Each component is brought to [0, 1] before weighting (min-max over the candidates or
+a fixed scale, selectable).
 
-**SEL-004 MUSS [V]** Die Felder für Zeit und Wichtigkeit werden über Metadatennamen angegeben, nicht fest verdrahtet.
+**SEL-004 MUST [V]** The fields for time and importance are given by metadata names, not hard-wired.
 
-**SEL-005 MUSS [V]** Erklärbarkeit: Für jeden ausgewählten Eintrag werden die Einzelwerte (rel, akt, wicht)
-und der Gesamtwert zurückgegeben.
+**SEL-005 MUST [V]** Explainability: for every selected entry, the individual values (rel, akt, wicht) and
+the total score are returned.
 
-## Vielfalt
+## Diversity
 
-**SEL-010 MUSS [V]** MMR-Auswahl mit Parameter λ zwischen Relevanz und Verschiedenheit.
+**SEL-010 MUST [V]** MMR selection with a parameter λ between relevance and diversity.
 
-**SEL-011 MUSS [V]** Entfernen von Beinahe-Duplikaten über eine Ähnlichkeitsschwelle; der wichtigere
-bzw. neuere Eintrag bleibt (wählbar).
+**SEL-011 MUST [V]** Removal of near-duplicates via a similarity threshold; the more important or the newer
+entry stays (selectable).
 
 ## Budget
 
-**SEL-020 MUSS [V]** Auswahl unter Token-Budget: Einträge werden nach Bewertung genommen, bis das Budget
-erschöpft ist. Die Token-Zählung ist eine übergebene Funktion `func(string) int`, weil der Tokenizer des
-Ziel-LLM ein anderer ist als der des Encoders.
+**SEL-020 MUST [V]** Selection under a token budget: entries are taken in score order until the budget is used
+up. The token count is a passed function `func(string) int`, because the tokenizer of the target LLM is
+different from the encoder's.
 
-**SEL-021 MUSS [V]** Mehrere Töpfe mit eigenem Budget in einem Aufruf (z. B. 300 Tokens Erinnerungen,
-150 Tokens Fakten, 100 Tokens Reflexionen); übrig gebliebenes Budget kann an andere Töpfe weitergegeben werden.
+**SEL-021 MUST [V]** Several pots with their own budget in one call (e.g. 300 tokens of memories, 150 tokens of
+facts, 100 tokens of reflections); unused budget can be passed on to other pots.
 
-**SEL-022 SOLL [V]** Ausgabe wahlweise nach Bewertung oder chronologisch sortiert.
+**SEL-022 SHOULD [V]** Output sorted either by score or chronologically.
 
-## Semantischer Cache
+## Semantic cache
 
-**SEL-030 SOLL [V]** Cache, der zu einer Anfrage (Vektor + Schlüsselmetadaten wie Figur, Aufgabe) ein
-früheres Ergebnis liefert, wenn die Ähnlichkeit über einer Schwelle liegt.
+**SEL-030 SHOULD [V]** A cache that returns an earlier result for a request (vector + key metadata such as
+character, task) when the similarity is above a threshold.
 
-**SEL-031 SOLL [V]** Begrenzung nach Anzahl und Alter (Simulationszeit), Verdrängung nach LRU.
+**SEL-031 SHOULD [V]** Limits by number and age (simulation time), eviction by LRU.
 
-**SEL-032 SOLL [V]** Cache-Treffer melden die Ähnlichkeit, damit der Aufrufer entscheiden kann.
+**SEL-032 SHOULD [V]** Cache hits report the similarity, so the caller can decide.
 
-**SEL-033 SOLL [V]** Trefferquote und Einsparung als Kennzahlen abrufbar.
+**SEL-033 SHOULD [V]** Hit rate and savings are available as metrics.
 
-## Allgemein
+## General
 
-**SEL-040 MUSS [V]** Das Paket arbeitet auf Kandidatenlisten und hängt nicht vom Index ab; es funktioniert
-mit Ergebnissen aus jeder Quelle.
+**SEL-040 MUST [V]** The package works on candidate lists and does not depend on the index; it works with
+results from any source.
 
-**SEL-041 MUSS [V]** Deterministisch: Bei gleichen Werten entscheidet die Kennung über die Reihenfolge.
+**SEL-041 MUST [V]** Deterministic: for equal values, the identifier decides the order.

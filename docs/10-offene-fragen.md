@@ -1,14 +1,14 @@
-# 10 – Offene Fragen
+# 10 – Open questions
 
-Diese Punkte sind nicht entschieden. Nicht stillschweigend festlegen: nachfragen oder konfigurierbar bauen.
+These points are not decided. Do not settle them silently: ask, or build them configurable.
 
-| ID | Frage | Optionen / Stand |
+| ID | Question | Options / status |
 |---|---|---|
-| OFE-01 | Standardmodell | **Entschieden [E] 2026-11-27: `intfloat/multilingual-e5-small`** (Rollen query/passage, 512 Tokens, MIT-Lizenz, kommerziell nutzbar; ADR-009) |
-| OFE-02 | Name des Repositorys | Arbeitsname `gopher-embed` |
-| OFE-03 | Go-Assembler für Kerne | **Entschieden [E] 2026-11-27: reines Go, kein Assembler.** Zielsystem ist ein Mac Studio oder Mac mini (Apple Silicon, viele Kerne); der Geschwindigkeitsgewinn rechtfertigt den Wartungsaufwand nicht (ADR-008). |
-| OFE-04 | NLI-Modell | **Entschieden [E] 2026-11-28: `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`** (DeBERTa-v2-Architektur, 279 M Parameter). Begründung: auf dem unabhängigen Test PAWS-X (de, 2.000 Paare) F1 0,75 gegenüber 0,64 für `joeddav/xlm-roberta-large-xnli`; das XLM-R-Modell hatte auf XNLI 99,4 % erreicht, weil es die Testpaare aus dem Training kannte. Einschränkung: PAWS-X prüft Paraphrasen, nicht dreiklassige NLI; ein zweites unabhängiges Set steht aus. |
-| OFE-05 | Indexformat | **Entschieden [E] 2026-11-27: Verzeichnis mit einer Datei pro Namespace (pro Figur) als Standard.** Eine Datei pro Index bleibt wählbar (ADR-014). |
-| OFE-06 | Embedding-Dimension kürzen | Matryoshka-Kürzung für Modelle, die es unterstützen (kleinerer Index) |
-| OFE-07 | Gemeinsames Repo mit gopher-learn | eigenständig (Stand) oder später ein gemeinsames Dach-Repo |
-| OFE-08 | Weitere Sprachen für Satzzerlegung und Muster | **Entschieden [E] 2026-11-27: Deutsch und Englisch.** Die Sprachregeln liegen als austauschbare Tabelle vor, weitere Sprachen lassen sich später ergänzen. |
+| OFE-01 | Default model | **Decided [E] 2026-11-27: `intfloat/multilingual-e5-small`** (roles query/passage, 512 tokens, MIT license, commercial use allowed; ADR-009) |
+| OFE-02 | Name of the repository | Working name `gopher-embed` |
+| OFE-03 | Go assembler for kernels | **Decided [E] 2026-11-27: pure Go, no assembler.** Target system is a Mac Studio or Mac mini (Apple Silicon, many cores); the speed gain does not justify the maintenance effort (ADR-008). |
+| OFE-04 | NLI model | **Decided [E] 2026-11-28: `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`** (DeBERTa-v2 architecture, 279 M parameters). Reason: on the independent test PAWS-X (German, 2,000 pairs) F1 0.75 compared with 0.64 for `joeddav/xlm-roberta-large-xnli`; the XLM-R model had reached 99.4 % on XNLI because it knew the test pairs from training. Limitation: PAWS-X tests paraphrases, not three-class NLI; a second independent set is still missing. |
+| OFE-05 | Index format | **Decided [E] 2026-11-27: directory with one file per namespace (per character) as the default.** One file per index remains selectable (ADR-014). |
+| OFE-06 | Reducing the embedding dimension | Matryoshka truncation for models that support it (smaller index) |
+| OFE-07 | Shared repository with gopher-learn | independent (current state) or later a shared umbrella repository |
+| OFE-08 | Further languages for sentence splitting and patterns | **Decided [E] 2026-11-27: German and English.** The language rules are available as an exchangeable table; further languages can be added later. |

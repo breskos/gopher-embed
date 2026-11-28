@@ -1,31 +1,31 @@
-# 07 – Cross-Encoder und Folgerungsmodell (`rerank`, `nli`)
+# 07 – Cross-encoder and entailment model (`rerank`, `nli`)
 
-Ausbaustufe. Beide Modelle bewerten ein Textpaar gemeinsam statt zwei getrennte Vektoren zu vergleichen.
-Das ist genauer, aber langsamer, deshalb nur für die besten Kandidaten.
+Extension stage. Both models score a text pair jointly instead of comparing two separate vectors.
+That is more accurate but slower, so it is only used for the best candidates.
 
 ## Reranking
 
-**RNK-001 KANN [V]** Cross-Encoder auf Basis der Encoder-Architekturen (ENC-001/002) mit
-Klassifikationskopf; Eingabe ist ein Satzpaar (TOK-022), Ausgabe eine Relevanzzahl.
+**RNK-001 MAY [V]** Cross-encoder based on the encoder architectures (ENC-001/002) with a
+classification head; input is a sentence pair (TOK-022), output a relevance score.
 
-**RNK-002 KANN [V]** Nachbewertung einer Trefferliste aus dem Index; nur die ersten n werden neu bewertet.
+**RNK-002 MAY [V]** Re-scoring of a result list from the index; only the first n are re-scored.
 
-**RNK-003 KANN [V]** Referenztests gegen sentence-transformers `CrossEncoder` wie ENC-050.
+**RNK-003 MAY [V]** Reference tests against sentence-transformers `CrossEncoder`, as in ENC-050.
 
-## Folgerung / Widerspruch (NLI)
+## Entailment / contradiction (NLI)
 
-**RNK-010 KANN [V]** Modell für die Klassen Folgerung, Widerspruch, neutral für ein Paar (Prämisse, Hypothese).
+**RNK-010 MAY [V]** Model for the classes entailment, contradiction and neutral for a pair (premise, hypothesis).
 
-**RNK-011 KANN [V]** Einsatz: Prüfen, ob eine Behauptung einem bekannten Fakt widerspricht
-(in urbs42: Faktenwächter gegen die Welt-Bibel).
+**RNK-011 MAY [V]** Use case: check whether a claim contradicts a known fact (in urbs42: the fact guardian
+against the world bible).
 
-**RNK-012 KANN [V]** Ausgabe als Wahrscheinlichkeiten der drei Klassen.
+**RNK-012 MAY [V]** Output as probabilities of the three classes.
 
-**RNK-013 KANN [V]** Ein mehrsprachiges Modell mit unterstützter Architektur wird gesucht und dokumentiert.
-Viele gute NLI-Modelle nutzen DeBERTa; das würde eine weitere Architektur erfordern (siehe OFE-04).
+**RNK-013 MAY [V]** A multilingual model with a supported architecture is searched for and documented.
+Many good NLI models use DeBERTa; that would require one more architecture (see OFE-04).
 
-## Klassifikationsköpfe
+## Classification heads
 
-**RNK-020 MUSS [V]** Eigene Klassifikatoren auf Embeddings (z. B. Tonfall, Äußerungsart, Wichtigkeit)
-werden nicht in gopher-embed gebaut, sondern mit gopher-learn trainiert. gopher-embed liefert dafür ein
-lauffähiges Beispiel (`examples/classify`) von Text über Embedding bis zur gelernten Klasse.
+**RNK-020 MUST [V]** Own classifiers on embeddings (e.g. tone, kind of utterance, importance) are not built
+inside gopher-embed but trained with gopher-learn. gopher-embed provides a working example
+(`examples/classify`) from text through embedding to the learned class.
