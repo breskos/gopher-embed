@@ -25,6 +25,7 @@ type Architecture int
 const (
 	BERT       Architecture = iota // BertModel (ENC-001)
 	XLMRoberta                     // XLMRobertaModel (ENC-002)
+	DebertaV2                      // DebertaV2Model, DeBERTa-v3 (ENC-004, ADR-019)
 )
 
 func (a Architecture) String() string {
@@ -33,6 +34,8 @@ func (a Architecture) String() string {
 		return "bert"
 	case XLMRoberta:
 		return "xlm-roberta"
+	case DebertaV2:
+		return "deberta-v2"
 	}
 	return fmt.Sprintf("Architecture(%d)", int(a))
 }
@@ -60,6 +63,18 @@ type Config struct {
 	MaxPositions  int
 	TypeVocabSize int
 	PadTokenID    int
+
+	// DeBERTa-v2 only (ADR-019): relative position buckets (position_buckets)
+	// and the largest relative distance (max_relative_positions, or
+	// max_position_embeddings if unset). Zero for other architectures.
+	PositionBuckets int
+	MaxRelative     int
+
+	// Classification head (pooler and classifier), if the checkpoint has one:
+	// the number of labels and the pooler activation. NumLabels is zero for
+	// plain encoders.
+	NumLabels        int
+	PoolerActivation Activation
 }
 
 // LoadConfig reads and validates config.json in dir.
@@ -90,6 +105,21 @@ func ParseConfig(data []byte) (Config, error) {
 		PadTokenID            int      `json:"pad_token_id"`
 		PositionEmbeddingType *string  `json:"position_embedding_type"`
 		IsDecoder             bool     `json:"is_decoder"`
+
+		// DeBERTa-v2
+		RelativeAttention    bool            `json:"relative_attention"`
+		PositionBuckets      int             `json:"position_buckets"`
+		MaxRelativePositions int             `json:"max_relative_positions"`
+		PosAttType           json.RawMessage `json:"pos_att_type"`
+		ShareAttKey          bool            `json:"share_att_key"`
+		NormRelEbd           string          `json:"norm_rel_ebd"`
+		PositionBiasedInput  *bool           `json:"position_biased_input"`
+		EmbeddingSize        int             `json:"embedding_size"`
+		ConvKernelSize       int             `json:"conv_kernel_size"`
+		AttentionHeadSize    int             `json:"attention_head_size"`
+		PoolerHiddenSize     int             `json:"pooler_hidden_size"`
+		PoolerHiddenAct      string          `json:"pooler_hidden_act"`
+		ID2Label             map[string]any  `json:"id2label"`
 	}
 	if err := json.Unmarshal(data, &v); err != nil {
 		return Config{}, fmt.Errorf("%w: config.json: %v", ErrCorruptFile, err)
@@ -110,18 +140,33 @@ func ParseConfig(data []byte) (Config, error) {
 		c.Architecture = BERT
 	case "xlm-roberta":
 		c.Architecture = XLMRoberta
+	case "deberta-v2":
+		c.Architecture = DebertaV2
 	default:
 		return Config{}, fmt.Errorf("%w: model_type %q", ErrUnsupportedArchitecture, v.ModelType)
 	}
-	switch v.HiddenAct {
-	case "gelu":
-		c.Activation = GELU
-	case "gelu_new", "gelu_pytorch_tanh":
-		c.Activation = GELUTanh
-	case "relu":
-		c.Activation = ReLU
-	default:
-		return Config{}, fmt.Errorf("%w: hidden_act %q", ErrUnsupportedArchitecture, v.HiddenAct)
+	var err error
+	if c.Activation, err = parseActivation("hidden_act", v.HiddenAct); err != nil {
+		return Config{}, err
+	}
+	if c.Architecture == DebertaV2 {
+		if err := parseDeberta(&c, debertaFields{
+			relativeAttention: v.RelativeAttention, positionBuckets: v.PositionBuckets,
+			maxRelative: v.MaxRelativePositions, posAttType: v.PosAttType, shareAttKey: v.ShareAttKey,
+			normRelEbd: v.NormRelEbd, positionBiasedInput: v.PositionBiasedInput,
+			embeddingSize: v.EmbeddingSize, convKernelSize: v.ConvKernelSize,
+			attentionHeadSize: v.AttentionHeadSize, poolerHiddenSize: v.PoolerHiddenSize,
+		}); err != nil {
+			return Config{}, err
+		}
+		c.NumLabels = len(v.ID2Label)
+		act := v.PoolerHiddenAct
+		if act == "" {
+			act = "gelu" // default of DebertaV2Config
+		}
+		if c.PoolerActivation, err = parseActivation("pooler_hidden_act", act); err != nil {
+			return Config{}, err
+		}
 	}
 	if v.PositionEmbeddingType != nil && *v.PositionEmbeddingType != "absolute" {
 		return Config{}, fmt.Errorf("%w: position_embedding_type %q", ErrUnsupportedArchitecture, *v.PositionEmbeddingType)
@@ -141,10 +186,22 @@ func ParseConfig(data []byte) (Config, error) {
 	case c.Hidden > 1<<16, c.Intermediate > 1<<18, c.Layers > 256, c.VocabSize > 1<<24, c.MaxPositions > 1<<20:
 		return Config{}, fmt.Errorf("%w: config.json sizes are implausibly large", ErrCorruptFile)
 	}
-	if c.TypeVocabSize == 0 {
-		c.TypeVocabSize = 1
+	if c.TypeVocabSize == 0 && c.Architecture != DebertaV2 {
+		c.TypeVocabSize = 1 // BERT and XLM-R always add token type 0
 	}
 	return c, nil
+}
+
+func parseActivation(field, name string) (Activation, error) {
+	switch name {
+	case "gelu":
+		return GELU, nil
+	case "gelu_new", "gelu_pytorch_tanh":
+		return GELUTanh, nil
+	case "relu":
+		return ReLU, nil
+	}
+	return 0, fmt.Errorf("%w: %s %q", ErrUnsupportedArchitecture, field, name)
 }
 
 // MaxInputTokens returns the longest token sequence the position embeddings

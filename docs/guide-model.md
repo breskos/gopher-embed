@@ -10,7 +10,7 @@ ADR-009). It is a good start for German text. Other models work if they meet all
 
 | Requirement | Supported |
 | --- | --- |
-| Architecture | BERT (`BertModel`) or XLM-RoBERTa (`XLMRobertaModel`), as `config.json` declares it |
+| Architecture | BERT (`BertModel`), XLM-RoBERTa (`XLMRobertaModel`) or DeBERTa-v2/v3 (`DebertaV2Model`, ADR-019), as `config.json` declares it |
 | Activation | `gelu`, `gelu_new`/`gelu_pytorch_tanh`, `relu` |
 | Weights | `model.safetensors` in F32, F16, BF16 or F64 |
 | Tokenizer | `tokenizer.json`, or `sentencepiece.bpe.model` (XLM-R), or `vocab.txt` (BERT) |
@@ -118,6 +118,34 @@ Vectors from different models (or the same model in float32 and int8) must not b
 index. The index stores the model ID and refuses vectors from another model (LP-5). After a model
 change, rebuild the index from the texts with `index.Rebuild` (LP-3).
 
+## Classification models (NLI)
+
+The encoder also runs sequence classification checkpoints of the DeBERTa-v2 architecture
+(DeBERTa-v3 models). The NLI model of OFE-04 is
+`MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` (MIT license, 279 M parameters,
+labels entailment, neutral, contradiction). Fetch it like an embedding model:
+
+```bash
+gopher-embed fetch -revision b5113eb38ab63efdd7f280f8c144ea8b13f978ce -out models/mdeberta-nli \
+    MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
+```
+
+If the files are already in the Hugging Face cache, write a manifest for a copy instead
+(`gopher-embed manifest`, see above). Then tokenize the pair and call `Classify`:
+
+```go
+m, err := encoder.Load("models/mdeberta-nli")
+tok, err := tokenize.LoadDir("models/mdeberta-nli")
+e, err := tok.EncodePair("Lea trinkt Kaffee im Café Krone.", "Lea ist im Café.")
+logits, err := m.Classify(ctx, []encoder.Input{{IDs: e.IDs}})
+p := encoder.Softmax(logits[0]) // order of m.Labels(): entailment, neutral, contradiction
+```
+
+Pairs are not padded, so a pair gets the same logits alone and in a batch. Only the DeBERTa-v3
+variant is supported: relative attention with log buckets, c2p and p2c with shared keys, no
+absolute positions. Other DeBERTa options fail with an error that names them. The `nli` package
+with a premise/hypothesis API builds on this in a later version (RNK-010).
+
 ## Tokenizer files
 
 `tokenize.LoadDir` (used by `embed.Load`) looks for the tokenizer files in this order:
@@ -138,7 +166,8 @@ from `sentencepiece.bpe.model` today drops it. Both behave exactly like their Py
 | Error | Cause |
 | --- | --- |
 | `tokenize: unsupported: …` | The tokenizer uses a component that is not implemented. The message names it. |
-| `encoder: unsupported architecture` | Neither BERT nor XLM-RoBERTa, or an unsupported activation. |
+| `encoder: unsupported architecture` | Not BERT, XLM-RoBERTa or DeBERTa-v3, or an unsupported activation or DeBERTa option. |
+| `encoder: model has no classification head` | `Classify` on an embedding model. |
 | `missing or invalid tensors [...]` | The weights do not match `config.json`. The names are listed. |
 | `checksum mismatch` | A package file was changed after `fetch`/`manifest`. Fetch again or write a new manifest. |
 | `model.gemb was made for another config.json` | `model.gemb` and `config.json` come from different models. |

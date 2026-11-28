@@ -3,6 +3,7 @@ package encoder
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -28,6 +29,10 @@ type layer struct {
 	down       linear // output: [H, I]
 	ln1G, ln1B []float32
 	ln2G, ln2B []float32
+	// DeBERTa-v2: the layer-normed relative embeddings projected with the
+	// query and key weights of this layer, [2·span, H] each, biases
+	// included (derived at load time, see prepareRelative).
+	posQ, posK []float32
 }
 
 type weights struct {
@@ -39,6 +44,13 @@ type weights struct {
 	position, tokenType []float32
 	embLnG, embLnB      []float32
 	layers              []layer
+	// DeBERTa-v2: relative embeddings [2·buckets, H], their LayerNorm, and
+	// the bucket of every relative distance (derived).
+	relEmb, relLnG, relLnB []float32
+	buckets                []int32
+	// Classification head, nil if the checkpoint has none: pooler [H, H]
+	// and classifier [labels, H].
+	pooler, classifier *linear
 	// mapped is set when the slices point into a memory-mapped model.gemb;
 	// the mapping is released when the last copy of weights that
 	// references it is unreachable.
@@ -50,7 +62,7 @@ type mapping struct{ _ int }
 // optionalTensors exist in real checkpoints but are not used for sentence
 // embeddings.
 func optional(name string) bool {
-	return strings.HasPrefix(name, "pooler.") ||
+	return strings.HasPrefix(name, "pooler.") || strings.HasPrefix(name, "classifier.") ||
 		name == "embeddings.position_ids" || name == "embeddings.token_type_ids"
 }
 
@@ -60,7 +72,7 @@ func optional(name string) bool {
 func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 	// Checkpoints saved from task models prefix the encoder, e.g. "bert.".
 	prefix := ""
-	for _, p := range []string{"bert.", "roberta.", "model."} {
+	for _, p := range []string{"bert.", "roberta.", "deberta.", "model."} {
 		if _, ok := f.Tensor(p + "embeddings.word_embeddings.weight"); ok {
 			prefix = p
 		}
@@ -72,11 +84,31 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 	w := &weights{layers: make([]layer, c.Layers)}
 	H, I := c.Hidden, c.Intermediate
 	specs := map[string]spec{
-		"embeddings.word_embeddings.weight":       {&w.word, []int{c.VocabSize, H}},
-		"embeddings.position_embeddings.weight":   {&w.position, []int{c.MaxPositions, H}},
-		"embeddings.token_type_embeddings.weight": {&w.tokenType, []int{c.TypeVocabSize, H}},
-		"embeddings.LayerNorm.weight":             {&w.embLnG, []int{H}},
-		"embeddings.LayerNorm.bias":               {&w.embLnB, []int{H}},
+		"embeddings.word_embeddings.weight": {&w.word, []int{c.VocabSize, H}},
+		"embeddings.LayerNorm.weight":       {&w.embLnG, []int{H}},
+		"embeddings.LayerNorm.bias":         {&w.embLnB, []int{H}},
+	}
+	deberta := c.Architecture == DebertaV2
+	// Attention projections are called query/key/value in BERT and
+	// query_proj/key_proj/value_proj in DeBERTa.
+	qkvSuffix := ""
+	if deberta {
+		qkvSuffix = "_proj"
+		specs["encoder.rel_embeddings.weight"] = spec{&w.relEmb, []int{2 * c.PositionBuckets, H}}
+		specs["encoder.LayerNorm.weight"] = spec{&w.relLnG, []int{H}}
+		specs["encoder.LayerNorm.bias"] = spec{&w.relLnB, []int{H}}
+	} else {
+		specs["embeddings.position_embeddings.weight"] = spec{&w.position, []int{c.MaxPositions, H}}
+		specs["embeddings.token_type_embeddings.weight"] = spec{&w.tokenType, []int{c.TypeVocabSize, H}}
+	}
+	// The classification head is optional (task checkpoints have it). It is
+	// loaded for DeBERTa only; for BERT and XLM-R it is ignored as before.
+	var head [4][]float32
+	if _, ok := f.Tensor("classifier.weight"); ok && deberta {
+		specs["pooler.dense.weight"] = spec{&head[0], []int{H, H}}
+		specs["pooler.dense.bias"] = spec{&head[1], []int{H}}
+		specs["classifier.weight"] = spec{&head[2], []int{c.NumLabels, H}}
+		specs["classifier.bias"] = spec{&head[3], []int{c.NumLabels}}
 	}
 	q := make([][]float32, c.Layers*6) // query/key/value weight and bias per layer
 	type dense struct{ outW, outB, upW, upB, downW, downB []float32 }
@@ -85,12 +117,10 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 		l := &w.layers[i]
 		d := &tmp[i]
 		p := fmt.Sprintf("encoder.layer.%d.", i)
-		specs[p+"attention.self.query.weight"] = spec{&q[6*i+0], []int{H, H}}
-		specs[p+"attention.self.key.weight"] = spec{&q[6*i+1], []int{H, H}}
-		specs[p+"attention.self.value.weight"] = spec{&q[6*i+2], []int{H, H}}
-		specs[p+"attention.self.query.bias"] = spec{&q[6*i+3], []int{H}}
-		specs[p+"attention.self.key.bias"] = spec{&q[6*i+4], []int{H}}
-		specs[p+"attention.self.value.bias"] = spec{&q[6*i+5], []int{H}}
+		for k, name := range []string{"query", "key", "value"} {
+			specs[p+"attention.self."+name+qkvSuffix+".weight"] = spec{&q[6*i+k], []int{H, H}}
+			specs[p+"attention.self."+name+qkvSuffix+".bias"] = spec{&q[6*i+3+k], []int{H}}
+		}
 		specs[p+"attention.output.dense.weight"] = spec{&d.outW, []int{H, H}}
 		specs[p+"attention.output.dense.bias"] = spec{&d.outB, []int{H}}
 		specs[p+"attention.output.LayerNorm.weight"] = spec{&l.ln1G, []int{H}}
@@ -135,7 +165,11 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 	}
 	for name := range specs {
 		if !present[name] {
-			missing = append(missing, prefix+name)
+			if strings.HasPrefix(name, "pooler.") || strings.HasPrefix(name, "classifier.") {
+				missing = append(missing, name)
+			} else {
+				missing = append(missing, prefix+name)
+			}
 		}
 	}
 	sort.Strings(missing)
@@ -166,6 +200,13 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 		l.attnOut = linear{out: H, in: H, w: d.outW, b: d.outB}
 		l.up = linear{out: I, in: H, w: d.upW, b: d.upB}
 		l.down = linear{out: H, in: I, w: d.downW, b: d.downB}
+	}
+	if head[2] != nil {
+		w.pooler = &linear{out: H, in: H, w: head[0], b: head[1]}
+		w.classifier = &linear{out: c.NumLabels, in: H, w: head[2], b: head[3]}
+	}
+	if deberta {
+		w.prepareRelative(c, runtime.GOMAXPROCS(0))
 	}
 	return w, nil
 }

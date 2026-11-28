@@ -3,6 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
+## Unreleased (v0.10)
+
+- DeBERTa-v2/v3 architecture in package encoder (ENC-004, ADR-019): disentangled
+  attention with c2p and p2c, logarithmic relative position buckets,
+  layer-normed relative embeddings. Classification heads (pooler and
+  classifier) with `Model.Classify`, `Labels`, `HasClassifier` and `Softmax`.
+  The OFE-04 NLI model mDeBERTa-v3 reproduces the transformers logits on German
+  PAWS-X pairs within 1e-4. DeBERTa models can be quantized and saved as
+  `model.gemb`.
+
 ## Unreleased (v0.9)
 
 - Approximate search: HNSW graph per namespace from 5,000 live entries

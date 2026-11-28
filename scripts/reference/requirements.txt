@@ -9,3 +9,4 @@ transformers==4.46.3
 sentence-transformers==3.3.1
 sentencepiece==0.2.0
 protobuf==5.28.3
+pyarrow==21.0.0  # reads the PAWS-X parquet export (nli)

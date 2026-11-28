@@ -22,3 +22,7 @@ done
 # TOK-002 and TOK-014: SentencePiece loader and byte-level BPE.
 fetch intfloat/multilingual-e5-small 614241f622f53c4eeff9890bdc4f31cfecc418b3 sentencepiece.bpe.model
 fetch openai-community/gpt2 607a30d783dfa663caf39e06633721c8d4cfcd7e tokenizer.json
+# ENC-004, OFE-04: the DeBERTa-v2 NLI model (MIT license, 557 MB float16).
+for f in config.json tokenizer.json model.safetensors; do
+  fetch MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 b5113eb38ab63efdd7f280f8c144ea8b13f978ce "$f"
+done

@@ -27,6 +27,7 @@ unscharfe Suche.
 
 **v0.9 – Groß.** HNSW mit Qualitätsgrenze (IDX-021/022), Memory-Mapping, Verdichtung des Index.
 
-**v0.10 – Genauer.** `rerank` und `nli` (nach Klärung von OFE-04).
+**v0.10 – Genauer.** `rerank` und `nli` (OFE-04 entschieden: mDeBERTa-v3). Stand 2026-11-28: DeBERTa-v2-Vorwärtsrechnung
+mit Klassifikationskopf erledigt (ADR-019); `rerank` und die `nli`-API folgen.
 
 **v1.0 – Stabile API.**

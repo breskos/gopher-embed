@@ -38,7 +38,8 @@ type Model struct {
 	normalize bool
 	maxTokens int
 	workers   int
-	spaces    *spaces // reused working memory (NFA-013)
+	labels    []string // classifier labels (id2label), if any
+	spaces    *spaces  // reused working memory (NFA-013)
 	noMmap    bool
 }
 
@@ -81,6 +82,11 @@ func Load(dir string, opts ...Option) (*Model, error) {
 	m := &Model{cfg: cfg, w: w, quant: quant, pooling: PoolMean, maxTokens: cfg.MaxInputTokens(), spaces: &spaces{}}
 	if err := m.readSentenceTransformers(dir); err != nil {
 		return nil, err
+	}
+	if w.classifier != nil {
+		if m.labels, err = loadLabels(dir, cfg.NumLabels); err != nil {
+			return nil, err
+		}
 	}
 	for _, o := range opts {
 		o(m)

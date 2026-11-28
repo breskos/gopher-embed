@@ -207,6 +207,7 @@ importieren.
 | 017 | Namens- und Mustererkennung (v0.7) |
 | 018 | Satzzerlegung, Gruppierung und extraktive Zusammenfassung (v0.8) |
 | 010 | HNSW-Parameter, Graph-Persistenz, Mapping (v0.9) — siehe ADR-010 (Abweichung von IDX-042) |
+| 019 | DeBERTa-v2-Vorwärtsrechnung und Klassifikationskopf (v0.10) |
 
 ---
 
@@ -443,6 +444,14 @@ Ebenfalls parallelisierbar (hängt nur von `vec` ab).
 
 Unabhängig von allen anderen Paketen, kann jederzeit parallel laufen.
 
+**Stand v0.10 (2026-11-28, in Arbeit):**
+
+| # | Stand |
+|---|---|
+| 10.1 | erledigt: DeBERTa-v2-Architektur im Encoder (entflochtene Aufmerksamkeit c2p/p2c, logarithmische Positions-Buckets, Pooler und Klassifikator), `Model.Classify`, `Labels`, `Softmax` (ADR-019). mDeBERTa-v3 (D8) reproduziert die Logits von transformers auf den PAWS-X-Paaren innerhalb 1e-4; der Tokenizer brauchte keine Ergänzung |
+| 10.2 | offen: Klassifikationskopf für BERT/XLM-R und `rerank` mit Referenz gegen `CrossEncoder` (RNK-001–003) |
+| 10.3 | offen: Paket `nli` mit Prämisse/Hypothese und Wahrscheinlichkeiten (RNK-010–013) auf Basis von `Classify` |
+
 **Stand v0.9 (2026-11-27):**
 
 | # | Stand |
@@ -502,7 +511,7 @@ gopher-learn in `require` des Hauptmoduls (Konflikt mit NFA-001/API-030).
 
 ### v0.10 – Genauer (`rerank`, `nli`)
 
-Nach Entscheidung D8. Klassifikationskopf auf BERT/XLM-R, Satzpaare (TOK-022), Referenztests gegen
+Nach Entscheidung D8 (mDeBERTa-v3, DeBERTa-v2-Architektur, ADR-019). Klassifikationskopf auf DeBERTa-v2 und BERT/XLM-R, Satzpaare (TOK-022), Referenztests gegen
 `CrossEncoder` (RNK-001–003), NLI-Wahrscheinlichkeiten (RNK-010–013).
 
 ### v1.0 – Stabile API
