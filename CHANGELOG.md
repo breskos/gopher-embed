@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased (v0.10)
+## v0.10 (2026-11-29)
 
 - `stats` (ADR-022): per-operation speed figures (calls, items, median and 95th percentile
   over the last 256 calls, items per second, runtime) for `embed`, `rerank` and `nli`,
