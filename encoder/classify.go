@@ -15,7 +15,7 @@ var ErrNoClassifier = errors.New("encoder: model has no classification head")
 
 // HasClassifier reports whether the model has a sequence classification
 // head (pooler and classifier), as task checkpoints such as NLI models do.
-// Only DeBERTa-v2 heads are loaded so far (ADR-019).
+// DeBERTa-v2 and XLM-R heads are loaded (ADR-019, ADR-021).
 func (m *Model) HasClassifier() bool { return m.w.classifier != nil }
 
 // Labels returns the names of the classifier outputs in order (id2label

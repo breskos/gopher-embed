@@ -66,3 +66,6 @@ clustered case. The test measures with clustered vectors and fresh queries
 The search latency target of IDX-050 is met on clustered data with the
 default EfSearch 24. The recall margin is measured on one data set; on
 other data the recall at EfSearch 24 must be checked before relying on it.
+
+Update 2026-12-22: on embeddings of 3,756 real German sentences, recall@10 is 0.992 at
+EfSearch 24 (`TestRecallRealEmbeddings`, `docs/performance.md`).

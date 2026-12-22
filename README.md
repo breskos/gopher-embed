@@ -92,13 +92,25 @@ Apple M1 (8 cores), multilingual-e5-small, short sentences. Details and commands
 | HNSW search, 100,000 vectors × 384 | 0.58 ms |
 | Finding 1,000 known names in 30 words | 7.3 µs |
 
+These figures are from v0.4 to v0.9. The encoder has become faster since, most of all for long texts
+([ADR-023](docs/adr/023-faster-kernels-and-simd.md)).
+
+**Optional SIMD.** On arm64 with Go 1.27 or later, build your program with `GOEXPERIMENT=simd` to use vector
+instructions. On an Apple M4 the encoder was then 1.7 to 2.8 times as fast as the default build, with bit-identical
+embeddings. The Go packages behind it are experimental, so a later Go version may break this build.
+
+```bash
+GOEXPERIMENT=simd go build ./...
+```
+
 ## Limits
 
 - CPU only. The cost grows with text length; the reranker `Large` needs seconds for 20 short passages and
   much longer for real paragraphs ([measurements](docs/guide-rerank.md)).
 - From 5,000 entries per namespace the index searches approximately. Recall@10 was 1.000 on clustered test
-  vectors, but only 0.089 on uniformly random ones, and it has not been measured on real embeddings yet.
-  Check it on your data, or set `ApproximateFrom` to a negative value for exact search
+  vectors, 0.992 on embeddings of 3,756 real German sentences
+  ([measurements](docs/performance.md#real-german-embeddings-v011)), but only 0.089 on uniformly random
+  vectors. Large sets of real embeddings have not been measured. Check it on your data, or set `ApproximateFrom` to a negative value for exact search
   ([ADR-010](docs/adr/010-hnsw.md)).
 - `match` and `summarize` have rules for German and English only.
 - Similarity thresholds depend on the model and must be calibrated on your data.

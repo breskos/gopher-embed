@@ -22,7 +22,7 @@ func MatMulF32I8TransB(c, a []float32, b []int8, scale []float32, m, n, k, worke
 		workers = 1
 	}
 	parallelBlocks(m, n, workers, func(i0, i1, j0, j1 int) {
-		f32i8Block(c, a, b, scale, n, k, i0, i1, j0, j1)
+		f32i8MulBlock(c, a, b, scale, n, k, i0, i1, j0, j1)
 	})
 }
 

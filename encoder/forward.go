@@ -24,8 +24,10 @@ type workspace struct {
 	st                   state
 	x, qkv, ctx, tmp, up []float32
 	pos                  []int
-	scores               []float32 // attention scores, one row per worker
-	acc                  []float64 // pooling sums
+	heads                []float32  // query, key and value per input and head
+	att                  []attBlock // attention blocks of all inputs
+	scores               []float32  // attention scores, attRows rows per worker
+	acc                  []float64  // pooling sums
 }
 
 // grow returns s with length n, reusing its memory if it is large enough.
@@ -280,16 +282,9 @@ func layerNorm(dst, src, g, b []float32, h int, eps float64) {
 func activate(x []float32, a Activation) {
 	switch a {
 	case GELU:
-		for i, v := range x {
-			f := float64(v)
-			x[i] = float32(0.5 * f * (1 + math.Erf(f/math.Sqrt2)))
-		}
+		kernels.GELU(x)
 	case GELUTanh:
-		const c = 0.7978845608028654 // sqrt(2/pi)
-		for i, v := range x {
-			f := float64(v)
-			x[i] = float32(0.5 * f * (1 + math.Tanh(c*(f+0.044715*f*f*f))))
-		}
+		kernels.GELUTanh(x)
 	case ReLU:
 		for i, v := range x {
 			x[i] = max(v, 0)
@@ -297,10 +292,23 @@ func activate(x []float32, a Activation) {
 	}
 }
 
+// attRows is the number of query rows whose attention is computed together.
+// A block needs attRows × tokens scores, so memory grows linearly with the
+// text length.
+const attRows = 32
+
+// attBlock is a unit of attention work: rows [i0, i1) of one head.
+type attBlock struct{ input, head, i0, i1 int }
+
 // attention computes scaled dot-product attention for every input and head
 // independently and writes the concatenated heads to out ([N, H]). qkv is
-// [N, 3H] with query, key and value side by side. Each (input, head) pair is
-// computed by one goroutine, so the result does not depend on scheduling.
+// [N, 3H] with query, key and value side by side.
+//
+// The heads are first copied into contiguous matrices (values transposed),
+// so that scores (Q·Kᵀ) and results (P·V) are matrix products with the
+// blocked kernels. Each block of query rows is computed by one goroutine
+// with a fixed order of operations, so the result does not depend on
+// scheduling.
 //
 // For DeBERTa-v2 the score of query i and key j adds the disentangled
 // terms c2p (query · position key) and p2c (key · position query) of the
@@ -311,61 +319,70 @@ func (m *Model) attention(ws *workspace, out, qkv []float32, l *layer, inputs []
 	heads := m.cfg.Heads
 	dh := H / heads
 	rel := m.cfg.Architecture == DebertaV2
-	span := m.cfg.PositionBuckets
 	scale := float32(1 / math.Sqrt(float64(dh)))
 	if rel {
 		scale = float32(1 / math.Sqrt(float64(dh*3)))
 	}
-	jobs := len(inputs) * heads
 	maxL := 0
-	for _, in := range inputs {
-		maxL = max(maxL, len(in.IDs))
+	blocks := ws.att[:0]
+	for n, in := range inputs {
+		L := len(in.IDs)
+		maxL = max(maxL, L)
+		for h := range heads {
+			for i := 0; i < L; i += attRows {
+				blocks = append(blocks, attBlock{n, h, i, min(i+attRows, L)})
+			}
+		}
 	}
-	workers = min(workers, jobs)
-	ws.scores = grow(ws.scores, workers*maxL)
+	ws.att = blocks
+
+	ws.heads = grow(ws.heads, len(qkv))
+	packed := ws.heads
+	kernels.ParallelRows(len(inputs)*heads, workers, func(j0, j1 int) {
+		for j := j0; j < j1; j++ {
+			n, h := j/heads, j%heads
+			L := len(inputs[n].IDs)
+			q, k, v := headMatrices(packed, offsets[n], L, h, dh, H)
+			for i := range L {
+				row := qkv[(offsets[n]+i)*3*H : (offsets[n]+i+1)*3*H]
+				copy(q[i*dh:(i+1)*dh], row[h*dh:])
+				copy(k[i*dh:(i+1)*dh], row[H+h*dh:])
+				for d, x := range row[2*H+h*dh : 2*H+(h+1)*dh] {
+					v[d*L+i] = x
+				}
+			}
+		}
+	})
+
+	workers = max(min(workers, len(blocks)), 1)
+	size := attRows*maxL + attRows*dh // scores and results
+	if rel {
+		size += 4 * (maxL + attRows + 4) // position scores of four rows
+	}
+	ws.scores = grow(ws.scores, workers*size)
 	run := func(w int, next *atomic.Int64) {
+		scratch := ws.scores[w*size : (w+1)*size]
 		for {
 			j := int(next.Add(1) - 1)
-			if j >= jobs {
+			if j >= len(blocks) {
 				return
 			}
-			input, head := j/heads, j%heads
-			{
-				L := len(inputs[input].IDs)
-				o := offsets[input]
-				scores := ws.scores[w*maxL : w*maxL+L]
-				qo, ko, vo := head*dh, H+head*dh, 2*H+head*dh
-				for i := range L {
-					q := qkv[(o+i)*3*H+qo : (o+i)*3*H+qo+dh]
-					maxS := float32(math.Inf(-1))
-					for j := range L {
-						k := qkv[(o+j)*3*H+ko : (o+j)*3*H+ko+dh]
-						s := kernels.Dot(q, k)
-						if rel {
-							r := relIndex(m.w.buckets, span, i, j) * H
-							s += kernels.Dot(q, l.posK[r+qo:r+qo+dh]) + kernels.Dot(k, l.posQ[r+qo:r+qo+dh])
-						}
-						s *= scale
-						scores[j] = s
-						maxS = max(maxS, s)
-					}
-					var sum float64
-					for j := range L {
-						e := math.Exp(float64(scores[j] - maxS))
-						scores[j] = float32(e)
-						sum += e
-					}
-					inv := float32(1 / sum)
-					dst := out[(o+i)*H+qo : (o+i)*H+qo+dh]
-					clear(dst)
-					for j := range L {
-						p := scores[j] * inv
-						v := qkv[(o+j)*3*H+vo : (o+j)*3*H+vo+dh]
-						for d := range dst {
-							dst[d] += p * v[d]
-						}
-					}
-				}
+			b := blocks[j]
+			L, rows := len(inputs[b.input].IDs), b.i1-b.i0
+			q, k, v := headMatrices(packed, offsets[b.input], L, b.head, dh, H)
+			q = q[b.i0*dh : b.i1*dh]
+			scores, rest := scratch[:rows*L], scratch[attRows*maxL:]
+			res, rest := rest[:rows*dh], rest[attRows*dh:]
+			kernels.MatMulTransBSerial(scores, q, k, rows, L, dh)
+			if rel {
+				m.relativeScores(scores, rest, q, k, l, b, L, dh)
+			}
+			for i := range rows {
+				kernels.Softmax(scores[i*L:(i+1)*L], scale)
+			}
+			kernels.MatMulTransBSerial(res, scores, v, rows, dh, L)
+			for i := range rows {
+				copy(out[(offsets[b.input]+b.i0+i)*H+b.head*dh:], res[i*dh:(i+1)*dh])
 			}
 		}
 	}
@@ -383,6 +400,50 @@ func (m *Model) attention(ws *workspace, out, qkv []float32, l *layer, inputs []
 		}()
 	}
 	wg.Wait()
+}
+
+// headMatrices returns the query [L, dh], key [L, dh] and transposed value
+// [dh, L] matrix of one head within packed, for an input of L tokens that
+// starts at token off.
+func headMatrices(packed []float32, off, L, head, dh, H int) (q, k, v []float32) {
+	size := L * dh
+	p := packed[off*3*H+head*3*size:][:3*size]
+	return p[:size], p[size : 2*size], p[2*size:]
+}
+
+// relativeScores adds the c2p and p2c terms of DeBERTa-v2 to the scores of
+// a block. The bucket index never decreases with the distance i - j, so
+// four neighbouring rows need a contiguous range of position rows, at most
+// three more than there are distances.
+func (m *Model) relativeScores(scores, tmp, q, k []float32, l *layer, b attBlock, L, dh int) {
+	table, span := m.w.buckets, m.cfg.PositionBuckets
+	rows := b.i1 - b.i0
+	size := 2 * span * dh
+	posK, posQ := l.posK[b.head*size:(b.head+1)*size], l.posQ[b.head*size:(b.head+1)*size]
+	for i := 0; i < rows; i += 4 { // c2p: query i · position key
+		n := min(4, rows-i)
+		lo := relIndex(table, span, b.i0+i, L-1)
+		w := relIndex(table, span, b.i0+i+n-1, 0) + 1 - lo
+		kernels.MatMulTransBSerial(tmp, q[i*dh:(i+n)*dh], posK[lo*dh:], n, w, dh)
+		for r := range n {
+			row, t := scores[(i+r)*L:(i+r+1)*L], tmp[r*w:(r+1)*w]
+			for j := range row {
+				row[j] += t[relIndex(table, span, b.i0+i+r, j)-lo]
+			}
+		}
+	}
+	for j := 0; j < L; j += 4 { // p2c: key j · position query
+		n := min(4, L-j)
+		lo := relIndex(table, span, b.i0, j+n-1)
+		w := relIndex(table, span, b.i1-1, j) + 1 - lo
+		kernels.MatMulTransBSerial(tmp, k[j*dh:(j+n)*dh], posQ[lo*dh:], n, w, dh)
+		for r := range n {
+			t := tmp[r*w : (r+1)*w]
+			for i := range rows {
+				scores[i*L+j+r] += t[relIndex(table, span, b.i0+i, j+r)-lo]
+			}
+		}
+	}
 }
 
 // pool reduces the token states [off, off+L) to one vector in out and

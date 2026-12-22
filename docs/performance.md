@@ -150,6 +150,53 @@ clustered vectors, fresh queries, ef 64 (ADR-010).
 Uniformly random vectors in 384 dimensions give recall@10 = 0.089 at the same
 size; see ADR-010.
 
+### Real German embeddings (v0.11)
+
+`go test -run TestRecallRealEmbeddings -v ./index/` with multilingual-e5-small, run
+in the `reference` job of CI (2026-12-22). The documents are 3,756 sentences from
+the German PAWS-X test pairs, the 860 queries are sentences with at least one
+paraphrase among them. The other pairs share almost all words but mean something
+else. Recall compares with exact float32 search; hit and MRR count the paraphrases
+found.
+
+| Search | recall@10 | hit@1 | hit@10 | MRR@10 |
+|---|---|---|---|---|
+| word overlap, no model | — | 0.488 | 0.992 | 0.661 |
+| exact, float32 | 1 | 0.502 | 0.994 | 0.673 |
+| exact, int8 | 0.986 | 0.493 | 0.993 | 0.667 |
+| graph, ef 12 | 0.976 | 0.499 | 0.991 | 0.670 |
+| graph, ef 24 (default) | 0.992 | 0.500 | 0.992 | 0.671 |
+| graph, ef 48 | 0.998 | 0.501 | 0.993 | 0.672 |
+
+What this shows, and what it does not:
+
+- The default graph is above the limit of 0.95 (IDX-022) on real embeddings, and the
+  approximation costs almost no retrieval quality. The set is small, though: 100,000
+  vectors have only been measured with synthetic data.
+- The model is hardly better than counting common words here. PAWS-X is built that
+  way: right and wrong sentences use the same words, and telling them apart needs a
+  cross-encoder (see [guide-rerank.md](guide-rerank.md)).
+- The set tests paraphrases, not questions with answers in longer passages. That
+  still has to be measured on a set such as GermanQuAD.
+
+## Blocked attention and SIMD (v0.11)
+
+ADR-023. `go test -run '^$' -bench Forward ./encoder/`, **Apple M4** (the tables
+above are from an M1), random weights in the shape of e5-small, one text, all
+cores. The SIMD column needs `GOEXPERIMENT=simd`, Go 1.27 and arm64.
+
+| Tokens | v0.10.0 | pure Go | SIMD |
+|---|---|---|---|
+| 16 | 11.3 ms | 8.9 ms | 5.3 ms |
+| 128 | 63 ms | 49 ms | 24 ms |
+| 512 | 395 ms | 214 ms | 88 ms |
+
+Exact search over 10,000 × 384 float32 vectors: 0.078 ms, 0.075 ms and 0.039 ms.
+
+With the real models on amd64 (CI runners, pure Go), the reference tests of package
+`encoder` took 110 s instead of 149 s, those of `embed` 15.3 s instead of 20.6 s. These
+are single runs on shared machines, so only a rough confirmation.
+
 ## Reranking and probes (v0.10)
 
 `gopher-embed probe` on the same M1; workloads and caveats are in

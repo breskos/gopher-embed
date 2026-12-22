@@ -175,6 +175,7 @@ func (w *weights) prepareRelative(c Config, workers int) {
 	H := c.Hidden
 	span := c.PositionBuckets
 	rows := 2 * span
+	dh := H / c.Heads
 	rel := make([]float32, rows*H)
 	layerNorm(rel, w.relEmb[:rows*H], w.relLnG, w.relLnB, H, c.LayerNormEps)
 	qk := make([]float32, rows*3*H)
@@ -182,9 +183,12 @@ func (w *weights) prepareRelative(c Config, workers int) {
 		l := &w.layers[i]
 		l.qkv.apply(qk, rel, rows, workers)
 		l.posQ, l.posK = make([]float32, rows*H), make([]float32, rows*H)
-		for r := range rows {
-			copy(l.posQ[r*H:(r+1)*H], qk[r*3*H:r*3*H+H])
-			copy(l.posK[r*H:(r+1)*H], qk[r*3*H+H:r*3*H+2*H])
+		for h := range c.Heads {
+			for r := range rows {
+				dst := (h*rows + r) * dh
+				copy(l.posQ[dst:dst+dh], qk[r*3*H+h*dh:])
+				copy(l.posK[dst:dst+dh], qk[r*3*H+H+h*dh:])
+			}
 		}
 	}
 	w.buckets = relativeBuckets(c.PositionBuckets, c.MaxRelative, c.MaxInputTokens())

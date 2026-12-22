@@ -499,7 +499,7 @@ NLI_MODEL = {
 # German PAWS-X test split (paraphrase pairs; "may be freely used for any
 # purpose", Google LLC). Exported once to JSONL from the Hugging Face dataset
 # google-research-datasets/paws-x, config "de", split "test".
-PAWSX = os.environ.get("PAWSX_DE_TEST", "/private/tmp/claude-501/nli/pawsx_de_test.parquet")
+PAWSX = os.environ.get("PAWSX_DE_TEST", "pawsx_de_test.parquet")
 
 
 def read_pawsx():

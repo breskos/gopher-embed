@@ -49,6 +49,21 @@ jobs:
       - name: test with race detector
         run: go test -race -count=1 -timeout 60m ./...
 
+  # Optional SIMD kernels (ADR-023): experimental in Go, arm64 only.
+  simd:
+    runs-on: ubuntu-24.04-arm
+    env:
+      GOEXPERIMENT: simd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+      - name: SIMD kernels are active
+        run: go test -count=1 -v -run TestSIMDActive ./internal/kernels | grep 'SIMD = true'
+      - name: vet and test
+        run: go vet ./... && go test -count=1 ./...
+
   # Reference tests against real model files (TOK-030, ENC-050, ENC-053,
   # NFA-031). The files
   # are downloaded at pinned revisions and cached; they are never committed.
@@ -70,6 +85,8 @@ jobs:
         run: scripts/ci/fetch-models.sh "$GOPHER_EMBED_HF_CACHE"
       - name: reference tests
         run: go test -count=1 -timeout 60m -run 'Reference|GermanQuality|QuantizationQuality' ./...
+      - name: recall of the approximate search on real embeddings (IDX-022)
+        run: go test -count=1 -v -timeout 20m -run TestRecallRealEmbeddings ./index
 
   coverage:
     runs-on: ubuntu-latest
