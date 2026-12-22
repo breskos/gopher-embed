@@ -30,7 +30,7 @@ type layer struct {
 	ln1G, ln1B []float32
 	ln2G, ln2B []float32
 	// DeBERTa-v2: the layer-normed relative embeddings projected with the
-	// query and key weights of this layer, [2·span, H] each, biases
+	// query and key weights of this layer, [heads, 2·span, dh] each, biases
 	// included (derived at load time, see prepareRelative).
 	posQ, posK []float32
 }

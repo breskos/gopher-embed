@@ -16,12 +16,19 @@ import (
 
 // Dot returns the dot product of a and b. It panics if the lengths differ.
 //
-// Four independent accumulators hide the latency of the floating-point
-// adds; they are combined in a fixed order.
+// Independent accumulators hide the latency of the floating-point adds; they
+// are combined in a fixed order. The pure Go variant uses four, the SIMD
+// variant 16, so the two differ in the last bits (ADR-023).
 func Dot(a, b []float32) float32 {
 	if len(a) != len(b) {
 		panic("kernels: Dot: length mismatch")
 	}
+	return dot(a, b)
+}
+
+// dotGo uses four accumulators. More of them do not fit the registers the
+// compiler uses for this loop and make it slower.
+func dotGo(a, b []float32) float32 {
 	var s0, s1, s2, s3 float32
 	i := 0
 	for ; i+4 <= len(a); i += 4 {
@@ -44,6 +51,10 @@ func DotInt8(a, b []int8) int32 {
 	if len(a) != len(b) {
 		panic("kernels: DotInt8: length mismatch")
 	}
+	return dotInt8(a, b)
+}
+
+func dotInt8Go(a, b []int8) int32 {
 	var s0, s1, s2, s3 int32
 	i := 0
 	for ; i+4 <= len(a); i += 4 {
@@ -80,8 +91,20 @@ func MatMulTransB(c, a, b []float32, m, n, k, workers int) {
 		workers = 1
 	}
 	parallelBlocks(m, n, workers, func(i0, i1, j0, j1 int) {
-		matMulTransBBlock(c, a, b, n, k, i0, i1, j0, j1)
+		matMulBlock(c, a, b, n, k, i0, i1, j0, j1)
 	})
+}
+
+// MatMulTransBSerial is MatMulTransB on the calling goroutine. It allocates
+// nothing, for callers that split the work themselves.
+func MatMulTransBSerial(c, a, b []float32, m, n, k int) {
+	if m <= 0 || n <= 0 || k < 0 {
+		return
+	}
+	if len(a) < m*k || len(b) < n*k || len(c) < m*n {
+		panic("kernels: MatMulTransBSerial: buffer too small")
+	}
+	matMulBlock(c, a, b, n, k, 0, m, 0, n)
 }
 
 // Block sizes of the parallel partition. Every output element belongs to

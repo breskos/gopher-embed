@@ -150,6 +150,20 @@ clustered vectors, fresh queries, ef 64 (ADR-010).
 Uniformly random vectors in 384 dimensions give recall@10 = 0.089 at the same
 size; see ADR-010.
 
+## Blocked attention and SIMD (after v0.10)
+
+ADR-023. `go test -run '^$' -bench Forward ./encoder/`, **Apple M4** (the tables
+above are from an M1), random weights in the shape of e5-small, one text, all
+cores. The SIMD column needs `GOEXPERIMENT=simd`, Go 1.27 and arm64.
+
+| Tokens | v0.10.0 | pure Go | SIMD |
+|---|---|---|---|
+| 16 | 11.3 ms | 8.9 ms | 5.3 ms |
+| 128 | 63 ms | 49 ms | 24 ms |
+| 512 | 395 ms | 214 ms | 88 ms |
+
+Exact search over 10,000 × 384 float32 vectors: 0.078 ms, 0.075 ms and 0.039 ms.
+
 ## Reranking and probes (v0.10)
 
 `gopher-embed probe` on the same M1; workloads and caveats are in

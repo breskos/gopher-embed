@@ -18,7 +18,8 @@ on amd64. Fused and unfused results differ in the last bits.
    a fixed summation order. Work is split by output blocks (rows, columns,
    batch elements), never by a shared reduction. Results therefore do not
    depend on `GOMAXPROCS` or the worker count.
-2. Determinism is guaranteed per `GOARCH`. Across architectures results agree
+2. Determinism is guaranteed per `GOARCH` (and, since ADR-023, per build
+   configuration: with or without `GOEXPERIMENT=simd`). Across architectures results agree
    within the tolerances of ENC-050, not bit for bit.
 3. Tests compare kernels with different worker counts bit for bit
    (`internal/kernels`, `TestMatMulTransB`). Reference tests against Python

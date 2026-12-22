@@ -92,6 +92,17 @@ Apple M1 (8 cores), multilingual-e5-small, short sentences. Details and commands
 | HNSW search, 100,000 vectors × 384 | 0.58 ms |
 | Finding 1,000 known names in 30 words | 7.3 µs |
 
+These figures are from v0.4 to v0.9. The encoder has become faster since, most of all for long texts
+([ADR-023](docs/adr/023-faster-kernels-and-simd.md)).
+
+**Optional SIMD.** On arm64 with Go 1.27 or later, build your program with `GOEXPERIMENT=simd` to use vector
+instructions. On an Apple M4 the encoder was then 1.7 to 2.8 times as fast as the default build, with bit-identical
+embeddings. The Go packages behind it are experimental, so a later Go version may break this build.
+
+```bash
+GOEXPERIMENT=simd go build ./...
+```
+
 ## Limits
 
 - CPU only. The cost grows with text length; the reranker `Large` needs seconds for 20 short passages and
