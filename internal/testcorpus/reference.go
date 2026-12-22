@@ -293,12 +293,12 @@ func ReadF32Gz(path string) ([]float32, error) {
 }
 
 // BGEReranker is the large reranker of RNK-001 (XLM-R large architecture,
-// MIT license). Keep in sync with scripts/experiment/rerank/reference.py
+// Apache-2.0). Keep in sync with scripts/experiment/rerank/reference.py
 // and the rerank package.
 var BGEReranker = Model{"bge-reranker-v2-m3", "BAAI/bge-reranker-v2-m3", "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"}
 
-// MMARCOReranker is the small reranker of RNK-001 (XLM-R base-sized
-// architecture, MIT license). Keep in sync with scripts/experiment/rerank/reference.py
+// MMARCOReranker is the small reranker of RNK-001 (XLM-R architecture,
+// 12 layers of width 384, Apache-2.0). Keep in sync with scripts/experiment/rerank/reference.py
 // and the rerank package.
 var MMARCOReranker = Model{"mmarco-mminilmv2-l12-h384-v1", "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1", "1427fd652930e4ba29e8149678df786c240d8825"}
 

@@ -7,9 +7,9 @@ Status: accepted (2026-11-28)
 ADR-020 deferred `rerank` until a cross-encoder checkpoint was chosen and the
 BERT or XLM-R head was loaded. The client chose two rerankers (RNK-001, MAY):
 
-- `BAAI/bge-reranker-v2-m3` (large, XLM-R large, 568 M parameters, MIT),
-- `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (small, XLM-R base-sized,
-  118 M parameters, MIT).
+- `BAAI/bge-reranker-v2-m3` (large, XLM-R large, 568 M parameters, Apache-2.0),
+- `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (small, XLM-R with 12 layers of
+  width 384, 118 M parameters, Apache-2.0).
 
 Both are `XLMRobertaForSequenceClassification` with one output. Their heads
 are `RobertaClassificationHead`: the first token goes through `dense`, `tanh`
@@ -45,10 +45,14 @@ applications that start a reranker. The download code lived in `cmd/`.
 ## Consequences
 
 - A reranker is an explicit download. `Setup` fetches once; afterwards the
-  library runs offline (NFA-031, LP-5).
+  library runs offline (NFA-031, LP-7).
 - Pins live in two places: `rerank` (for production) and
   `internal/testcorpus` (for tests) must change together. The reference
   script carries the same revisions.
+- **LP-7 is narrowed.** Until now only the command-line tool downloaded models.
+  `fetch.Package`, `fetch.Ensure` and `rerank.Setup` download as well, but only
+  when the application calls them. All other packages, and `rerank.Load`, never
+  use the network. `docs/00-vision.md` and API-020 say so since v0.10.
 - Two sizes only. A third model needs a new reference file and a new pin.
 - BERT cross-encoders would need the same head code (`BertForSequenceClassification`
   uses `pooler` and `classifier`) and are not supported yet.

@@ -1,7 +1,7 @@
 # Guide: preparing a model
 
 This guide covers the steps from a model on Hugging Face to a model package that `embed.Load`
-reads (NFA-041). Only the first step uses the network. Everything after that runs offline (LP-5).
+reads (NFA-041). Only the first step uses the network. Everything after that runs offline (LP-7).
 
 ## 1. Choose a model
 
@@ -131,20 +131,22 @@ gopher-embed fetch -revision b5113eb38ab63efdd7f280f8c144ea8b13f978ce -out model
 ```
 
 If the files are already in the Hugging Face cache, write a manifest for a copy instead
-(`gopher-embed manifest`, see above). Then tokenize the pair and call `Classify`:
+(`gopher-embed manifest`, see above). Package `nli` classifies pairs of a premise and a
+hypothesis (RNK-010):
 
 ```go
-m, err := encoder.Load("models/mdeberta-nli")
-tok, err := tokenize.LoadDir("models/mdeberta-nli")
-e, err := tok.EncodePair("Lea trinkt Kaffee im Café Krone.", "Lea ist im Café.")
-logits, err := m.Classify(ctx, []encoder.Input{{IDs: e.IDs}})
-p := encoder.Softmax(logits[0]) // order of m.Labels(): entailment, neutral, contradiction
+m, err := nli.Load("models/mdeberta-nli")
+res, err := m.Classify(ctx, "Lea trinkt Kaffee im Café Krone.", "Lea ist im Café.")
+fmt.Println(res.Label, res.Probs) // the most likely label, and one probability per label
 ```
+
+`ClassifyBatch` takes several pairs. For other classification models, `encoder.Model.Classify`
+returns the raw logits in the order of `Labels()`.
 
 Pairs are not padded, so a pair gets the same logits alone and in a batch. Only the DeBERTa-v3
 variant is supported: relative attention with log buckets, c2p and p2c with shared keys, no
-absolute positions. Other DeBERTa options fail with an error that names them. The `nli` package
-with a premise/hypothesis API builds on this in a later version (RNK-010).
+absolute positions. Other DeBERTa options fail with an error that names them. Rerankers (XLM-R
+with one output) have their own package, see [guide-rerank.md](guide-rerank.md).
 
 ## Tokenizer files
 

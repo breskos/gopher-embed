@@ -44,6 +44,11 @@ hits, err := ix.Search(index.Query{
 })
 ```
 
+Up to 5,000 entries per namespace the search is exact. Larger namespaces use an HNSW graph, which is
+approximate: check the recall on your own data, or set `index.Options.ApproximateFrom` to a negative
+value to keep the search exact ([ADR-010](adr/010-hnsw.md)). A short hit list can be scored again more
+precisely with a cross-encoder, see [guide-rerank.md](guide-rerank.md).
+
 ## 3. Score, deduplicate, diversify, fit the budget
 
 `pick` works on plain candidates; copy what it needs from the hits:

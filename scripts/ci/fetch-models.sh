@@ -26,3 +26,9 @@ fetch openai-community/gpt2 607a30d783dfa663caf39e06633721c8d4cfcd7e tokenizer.j
 for f in config.json tokenizer.json model.safetensors; do
   fetch MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 b5113eb38ab63efdd7f280f8c144ea8b13f978ce "$f"
 done
+# RNK-001, ADR-021: the two rerankers (Apache-2.0, 2.3 GB and 0.5 GB). Keep in
+# sync with package rerank.
+for f in config.json tokenizer.json model.safetensors; do
+  fetch BAAI/bge-reranker-v2-m3 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e "$f"
+  fetch cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 1427fd652930e4ba29e8149678df786c240d8825 "$f"
+done

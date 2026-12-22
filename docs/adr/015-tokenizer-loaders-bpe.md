@@ -33,7 +33,7 @@ marks `<mask>` as `lstrip`/`normalized`. On the 47 corpus cases this changes
 - BPE is a port of `models::bpe`: merge priority queue ordered by rank and
   position, `continuing_subword_prefix`, `end_of_word_suffix`, unknown
   tokens with `fuse_unk`, `byte_fallback`, `ignore_merges`. Dropout is
-  refused because it is random (LP-2).
+  refused because it is random (LP-4).
 - Byte-level BPE needs the `ByteLevel` pre-tokenizer, decoder and
   post-processor. The GPT-2 split pattern uses a look-ahead
   (`\s+(?!\S)`), which Go's `regexp` lacks, so it is matched by hand with

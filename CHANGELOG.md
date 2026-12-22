@@ -3,8 +3,16 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## v0.10 (2026-11-29)
+## v0.10.0 (2026-12-22)
 
+- **Network access:** besides the CLI, `fetch.Package`, `fetch.Ensure` and
+  `rerank.Setup` download models when the application calls them. All other
+  packages still work on local files only (LP-7, ADR-021).
+- The documentation gives the correct license of both rerankers: Apache-2.0.
+- README with performance, limits and model licenses; the `index` documentation
+  describes the approximate search; examples for `encoder`, `fetch`, `nli`,
+  `rerank`, `stats` and `summarize` (NFA-032, NFA-040).
+- CI downloads both rerankers, so their logits are checked on every run.
 - `stats` (ADR-022): per-operation speed figures (calls, items, median and 95th percentile
   over the last 256 calls, items per second, runtime) for `embed`, `rerank` and `nli`,
   read with `stats.Snapshot()`. `stats.Probe` runs a fixed workload for a comparable

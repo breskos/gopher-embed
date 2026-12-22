@@ -36,7 +36,7 @@ for _, m := range g.Find("Leas Bruder trifft Jonas' Freundin zum Goldenen Hirsch
 }
 // Leas 0 4 [{lea person Lea}]
 // Jonas' 19 25 [{jonas-m person Jonas} {jonas-w person Jonas}]
-// Goldenen Hirschen 39 56 [{hirsch ort Goldener Hirsch}]
+// Goldenen Hirschen 39 56 [{hirsch place Goldener Hirsch}]
 ```
 
 What matches:
@@ -95,7 +95,7 @@ for _, v := range e.Extract("Nächsten Freitag um halb acht, Tisch für 12,50 �
 | `KindNumber` | `42`, `1.234,5`, `zweiundvierzig` | `Number` |
 
 **Reference time.** Relative dates and dates without a year are resolved against the time you pass.
-Pass the simulation time so that results are reproducible (LP-2). With a zero time they are skipped.
+Pass the simulation time so that results are reproducible (LP-4). With a zero time they are skipped.
 
 **Two readings.** "um sieben" may be 7:00 or 19:00; `Minutes` holds both, ascending
 (MAT-022). Words such as "abends" or "morgens" fix the reading. Pick the one that fits your

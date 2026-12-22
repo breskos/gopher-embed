@@ -102,7 +102,7 @@ func loadWeights(f *safetensors.File, c Config) (*weights, error) {
 		specs["embeddings.token_type_embeddings.weight"] = spec{&w.tokenType, []int{c.TypeVocabSize, H}}
 	}
 	// The classification head is optional (task checkpoints have it). It is
-	// loaded for DeBERTa only; for BERT and XLM-R it is ignored as before.
+	// loaded for DeBERTa and XLM-R; for BERT it is ignored.
 	var head [4][]float32
 	if _, ok := f.Tensor("classifier.weight"); ok && deberta {
 		specs["pooler.dense.weight"] = spec{&head[0], []int{H, H}}

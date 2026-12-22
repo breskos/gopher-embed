@@ -46,8 +46,9 @@ They can be recomputed from the source texts and are never silently mixed when t
 **LP-6 Packages usable on their own.** [V] Whoever needs only the index or only name recognition
 does not have to load a model.
 
-**LP-7 No network at runtime.** [V] The library loads models only from local files. Downloading is
-the task of the command-line tool alone and only on explicit invocation.
+**LP-7 No network at runtime.** [V] The library loads models only from local files. Downloading happens
+only on explicit invocation: with the command-line tool, or when the application calls `fetch.Package`,
+`fetch.Ensure` or `rerank.Setup` (changed in v0.10, ADR-021). No other package uses the network.
 
 **LP-8 Small and fast enough for services.** [V] Memory use and latency are measured, documented
 and guarded against regressions in the CI.
@@ -65,6 +66,8 @@ and guarded against regressions in the CI.
 | `summarize` | Sentences, groups, extractive summary | SUM |
 | `rerank`, `nli` | Cross-encoder, entailment/contradiction | RNK |
 | `embed` | Convenient overall API, model management | API |
+| `fetch` | Downloading model packages at a pinned commit | API |
+| `stats` | Speed figures and probes (ADR-022) | – |
 | `cmd/gopher-embed` | Command-line tool | API |
 
 ## Glossary
