@@ -12,8 +12,9 @@ before v1.0.0 minor versions may break the API (NFA-042).
 - Optional SIMD kernels for arm64 with Go 1.27 and `GOEXPERIMENT=simd`: 2.1 to 4.6
   times faster than v0.10.0, exact search 2 times. No assembly. The encoder gives
   bit-identical results with and without them.
-- The recall of the approximate search is tested on embeddings of about 3,700
-  real German sentences (IDX-022).
+- The recall of the approximate search is tested on embeddings of 3,756 real
+  German sentences (IDX-022): recall@10 is 0.992 with default settings. Retrieval
+  quality on the same set is in `docs/performance.md`.
 - Notes on training embeddings in `docs/13-training-notes.md` (OFE-09, not decided).
 
 ## v0.10.0 (2026-12-22)

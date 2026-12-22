@@ -108,8 +108,9 @@ GOEXPERIMENT=simd go build ./...
 - CPU only. The cost grows with text length; the reranker `Large` needs seconds for 20 short passages and
   much longer for real paragraphs ([measurements](docs/guide-rerank.md)).
 - From 5,000 entries per namespace the index searches approximately. Recall@10 was 1.000 on clustered test
-  vectors, but only 0.089 on uniformly random ones, and it has not been measured on real embeddings yet.
-  Check it on your data, or set `ApproximateFrom` to a negative value for exact search
+  vectors, 0.992 on embeddings of 3,756 real German sentences
+  ([measurements](docs/performance.md#real-german-embeddings-after-v010)), but only 0.089 on uniformly random
+  vectors. Large sets of real embeddings have not been measured. Check it on your data, or set `ApproximateFrom` to a negative value for exact search
   ([ADR-010](docs/adr/010-hnsw.md)).
 - `match` and `summarize` have rules for German and English only.
 - Similarity thresholds depend on the model and must be calibrated on your data.

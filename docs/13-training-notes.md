@@ -69,7 +69,9 @@ adapter training lives in gopher-learn.
 
 ## Proposed order
 
-1. A measurement base for retrieval quality on German data
+1. A measurement base for retrieval quality on German data. A first one exists: 860
+   paraphrase queries over 3,756 sentences (`docs/performance.md`). Real questions with
+   passages are missing.
 2. Adapter, batch
 3. Adapter, online, with drift detection, gate and rollback
 4. Encoder fine-tuning, if the adapter is not enough

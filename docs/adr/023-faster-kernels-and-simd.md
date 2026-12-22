@@ -58,7 +58,9 @@ the shape only (`BenchmarkForward`).
 | Exact search, 10,000 × 384, float32 | all | 0.078 ms | 0.075 ms (1.0×) | 0.039 ms (2.0×) |
 
 Embeddings of the new and the released version differ by at most 8e-8 per
-component on random BERT and DeBERTa models with up to 512 tokens.
+component on random BERT and DeBERTa models with up to 512 tokens. The five real
+models match their reference values in CI (amd64, pure Go). The SIMD build is tested
+with small and random models only.
 
 Tried and dropped: 16 accumulators in the pure Go `Dot` (up to 50 % slower,
 too few registers), and a minimum amount of work per goroutine (no effect
