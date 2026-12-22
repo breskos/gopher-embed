@@ -109,7 +109,7 @@ GOEXPERIMENT=simd go build ./...
   much longer for real paragraphs ([measurements](docs/guide-rerank.md)).
 - From 5,000 entries per namespace the index searches approximately. Recall@10 was 1.000 on clustered test
   vectors, 0.992 on embeddings of 3,756 real German sentences
-  ([measurements](docs/performance.md#real-german-embeddings-after-v010)), but only 0.089 on uniformly random
+  ([measurements](docs/performance.md#real-german-embeddings-v011)), but only 0.089 on uniformly random
   vectors. Large sets of real embeddings have not been measured. Check it on your data, or set `ApproximateFrom` to a negative value for exact search
   ([ADR-010](docs/adr/010-hnsw.md)).
 - `match` and `summarize` have rules for German and English only.

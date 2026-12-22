@@ -150,7 +150,7 @@ clustered vectors, fresh queries, ef 64 (ADR-010).
 Uniformly random vectors in 384 dimensions give recall@10 = 0.089 at the same
 size; see ADR-010.
 
-### Real German embeddings (after v0.10)
+### Real German embeddings (v0.11)
 
 `go test -run TestRecallRealEmbeddings -v ./index/` with multilingual-e5-small, run
 in the `reference` job of CI (2026-12-22). The documents are 3,756 sentences from
@@ -179,7 +179,7 @@ What this shows, and what it does not:
 - The set tests paraphrases, not questions with answers in longer passages. That
   still has to be measured on a set such as GermanQuAD.
 
-## Blocked attention and SIMD (after v0.10)
+## Blocked attention and SIMD (v0.11)
 
 ADR-023. `go test -run '^$' -bench Forward ./encoder/`, **Apple M4** (the tables
 above are from an M1), random weights in the shape of e5-small, one text, all

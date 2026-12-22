@@ -3,7 +3,7 @@
 All notable changes are listed here. Versions follow semantic versioning;
 before v1.0.0 minor versions may break the API (NFA-042).
 
-## Unreleased
+## v0.11.0 (2026-12-22)
 
 - Faster encoder (ADR-023): attention in blocks with the matrix kernels, softmax
   and GELU in float32. On an Apple M4, 1.1 to 1.9 times faster than v0.10.0; long
