@@ -29,6 +29,7 @@ func Dot(a, b []float32) float32 {
 // dotGo uses four accumulators. More of them do not fit the registers the
 // compiler uses for this loop and make it slower.
 func dotGo(a, b []float32) float32 {
+	b = b[:len(a)] // removes bounds checks
 	var s0, s1, s2, s3 float32
 	i := 0
 	for ; i+4 <= len(a); i += 4 {
@@ -55,6 +56,7 @@ func DotInt8(a, b []int8) int32 {
 }
 
 func dotInt8Go(a, b []int8) int32 {
+	b = b[:len(a)] // removes bounds checks
 	var s0, s1, s2, s3 int32
 	i := 0
 	for ; i+4 <= len(a); i += 4 {
