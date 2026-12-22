@@ -48,6 +48,6 @@
 // English and change it, for example to add a currency.
 //
 // Results are deterministic: the same text, entries and options give the
-// same matches in the same order (LP-2). A Gazetteer and an Extractor are
+// same matches in the same order (LP-4). A Gazetteer and an Extractor are
 // safe for concurrent use.
 package match

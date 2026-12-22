@@ -6,10 +6,13 @@
 // character, plus shared ones such as world facts). One search can cover
 // several namespaces; every hit reports its namespace.
 //
-// Search is exact (brute force, IDX-020) with cosine similarity, top-k,
-// optional minimum score and metadata filters that are applied during the
-// search, so k hits are returned whenever k entries match. Results are
-// ordered by score, then namespace, then ID, so they are deterministic.
+// Search uses cosine similarity, top-k, an optional minimum score and
+// metadata filters that are applied during the search. It is exact (brute
+// force, IDX-020) up to Options.ApproximateFrom entries per namespace
+// (default 5,000). Larger namespaces use an HNSW graph (IDX-021, ADR-010):
+// the search is approximate, and a very selective filter lowers the recall.
+// A negative ApproximateFrom keeps the search exact. Results are ordered by
+// score, then namespace, then ID, so they are deterministic.
 // Large searches are split across cores; batches of queries run in
 // parallel.
 //

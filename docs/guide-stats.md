@@ -82,7 +82,7 @@ Probe workloads: embedding 16 German sentences per call; reranking one query wit
 call. Figures are from `gopher-embed probe` on the same machine, 10 runs for the small models and 5
 for the large reranker.
 
-| Workload | p50 per call | p95 per call | per item (p50) | items per second |
+| Workload | p50 per call | p95 per call | per item (mean) | items per second |
 |---|---|---|---|---|
 | embed `multilingual-e5-small` (16 sentences) | 132 ms | 177 ms | 8.8 ms | 114 |
 | rerank `mmarco-mMiniLMv2-L12` small (20 pairs) | 262 ms | 338 ms | 14 ms | 71 |
@@ -95,7 +95,7 @@ Measured with German Wikipedia passages from GermanDPR (about 100 to 300 tokens 
 reranker needed more than 30 minutes for 20 queries (400 pairs), so it is far slower than the probe
 suggests. Plan the workload of a probe like the real one, or measure with real texts.
 
-These are not the Mac mini or Mac Studio numbers; run `gopher-embed probe` there to get them. The quality of the rerankers on the same machine is measured
+Other machines give other numbers; run `gopher-embed probe` there to get them. The quality of the rerankers on the same machine is measured
 in [guide-rerank.md](guide-rerank.md).
 
 ## Notes

@@ -12,8 +12,8 @@ Two models are offered. Both are tested with exactly the revisions below (RNK-00
 
 | Size | Model | Revision (commit) | Parameters | License |
 | --- | --- | --- | --- | --- |
-| `rerank.Large` (`large`) | `BAAI/bge-reranker-v2-m3` | `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e` | 568 M | MIT |
-| `rerank.Small` (`small`) | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | `1427fd652930e4ba29e8149678df786c240d8825` | 118 M | MIT |
+| `rerank.Large` (`large`) | `BAAI/bge-reranker-v2-m3` | `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e` | 568 M | Apache-2.0 |
+| `rerank.Small` (`small`) | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | `1427fd652930e4ba29e8149678df786c240d8825` | 118 M | Apache-2.0 |
 
 Measured on German test sets (CPU, fp32, nDCG@10):
 
@@ -34,7 +34,7 @@ top-20 candidates of e5-small (the full 300-query run did not finish within the 
 
 The Python result for the same first 300 queries is in the table above; the Go figure uses only 20
 queries and is not comparable with it. Long passages are the main cost: the probe in
-[guide-stats.md](guide-stats.md) uses short sentences and runs about 15 times faster.
+[guide-stats.md](guide-stats.md) uses short sentences and needs about 14 ms per pair with Small.
 Open: the Go forward pass is slower than PyTorch on long inputs (see `docs/guide-stats.md`).
 
 Use Large when quality matters most and the list is short. Use Small on machines where

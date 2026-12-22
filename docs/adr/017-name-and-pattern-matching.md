@@ -73,7 +73,7 @@ exchangeable table.
   a colon are 24-hour times; English digits are not.
 - **Dates** need a reference date for relative forms and for dates without
   a year; with a zero reference these are skipped instead of guessed
-  (LP-2). A bare or "next" weekday is the first one after the reference
+  (LP-4). A bare or "next" weekday is the first one after the reference
   day, "this" may be the same day, "last" the latest one before.
 
 ## Consequences

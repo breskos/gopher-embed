@@ -5,9 +5,9 @@
 //
 // Two models are offered, selected by Size:
 //
-//   - Large: BAAI/bge-reranker-v2-m3 (XLM-R large, 568M parameters, MIT license).
-//   - Small: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (XLM-R base-sized, 118M
-//     parameters, MIT license).
+//   - Large: BAAI/bge-reranker-v2-m3 (XLM-R large, 568M parameters, Apache-2.0).
+//   - Small: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (XLM-R, 12 layers of width
+//     384, 118M parameters, Apache-2.0).
 //
 // Setup downloads a model with package fetch at a pinned commit into
 // root/<model name> when it is not there yet, then loads it. The library does

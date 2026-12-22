@@ -150,6 +150,16 @@ clustered vectors, fresh queries, ef 64 (ADR-010).
 Uniformly random vectors in 384 dimensions give recall@10 = 0.089 at the same
 size; see ADR-010.
 
-## Not measured yet
+## Reranking and probes (v0.10)
 
-HNSW search (IDX-050, v0.9).
+`gopher-embed probe` on the same M1; workloads and caveats are in
+[guide-stats.md](guide-stats.md).
+
+| | p50 per call | items per second |
+|---|---|---|
+| embed multilingual-e5-small, 16 sentences | 132 ms | 114 |
+| rerank Small, 20 short passages | 262 ms | 71 |
+| rerank Large, 20 short passages | 4.39 s | 4.5 |
+
+Cost grows with passage length: with passages of 100 to 300 tokens, Small
+needs about 0.56 s per pair ([guide-rerank.md](guide-rerank.md)).

@@ -26,7 +26,7 @@ CLI `search` and `inspect`.
 
 **v0.9 – Large.** HNSW with a quality limit (IDX-021/022), memory mapping, compaction of the index.
 
-**v0.10 – More accurate.** `rerank` and `nli` (OFE-04 decided: mDeBERTa-v3). Status 2026-11-28: DeBERTa-v2 forward pass
-with classification head done (ADR-019); `rerank` and the `nli` API follow.
+**v0.10 – More accurate.** `rerank` and `nli` (OFE-04 decided: mDeBERTa-v3). Done: DeBERTa-v2
+and XLM-R classification heads (ADR-019, ADR-021), `nli` (ADR-020), `rerank` and `fetch` (ADR-021), `stats` (ADR-022).
 
 **v1.0 – Stable API.**

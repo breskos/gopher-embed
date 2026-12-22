@@ -1,8 +1,8 @@
 // Command gopher-embed prepares model packages and runs embeddings from the
 // command line (API-020 ff.).
 //
-// It is the only part of gopher-embed that accesses the network, and only
-// in the fetch command (LP-7).
+// Only two commands access the network: fetch, and probe with -rerank when the
+// reranker is not in the -root directory yet (LP-7). Both use package fetch.
 package main
 
 import (

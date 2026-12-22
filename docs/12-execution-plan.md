@@ -489,13 +489,13 @@ sentence pairs (TOK-022), reference tests against `CrossEncoder` (RNK-001–003)
 | 9.4 | done: graph stored with format v2, filters and deletion marks in the search; deviation from IDX-042 for namespaces with graph (ADR-010) |
 | 9.5 | done: `LoadOptions.Map`, column blocks aligned, copy on changes |
 
-**Status v0.10 (2026-11-28, in progress):**
+**Status v0.10 (done):**
 
 | # | Status |
 |---|---|
 | 10.1 | done: DeBERTa-v2 architecture in the encoder (disentangled attention c2p/p2c, logarithmic position buckets, pooler and classifier), `Model.Classify`, `Labels`, `Softmax` (ADR-019). mDeBERTa-v3 (D8) reproduces the transformers logits on the PAWS-X pairs within 1e-4; the tokenizer needed no addition |
-| 10.2 | open: classification head for BERT/XLM-R and `rerank` with reference against `CrossEncoder` (RNK-001–003) |
-| 10.3 | open: package `nli` with premise/hypothesis and probabilities (RNK-010–013) on top of `Classify` |
+| 10.2 | done: XLM-R classification head and `rerank` with two pinned models, logits checked against transformers (ADR-021). BERT cross-encoders are not supported |
+| 10.3 | done: package `nli` with premise/hypothesis and probabilities (ADR-020) |
 
 ### v1.0 – Stable API
 

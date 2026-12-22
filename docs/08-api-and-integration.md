@@ -26,6 +26,7 @@ type Embedder interface {
 `ErrModelMismatch`, `ErrCorruptFile`, `ErrDimensionMismatch`).
 
 **API-004 MUST [V]** No global state; several models can be loaded at the same time.
+*Exception since v0.10 (ADR-022):* the speed figures in `stats.Default`. They never influence results.
 
 **API-005 MUST [V]** Optional logging via `log/slog`, silent by default.
 
@@ -44,7 +45,8 @@ tokens, pooling, normalization, prefixes per role, quantization, the model's lic
 ## Command-line tool `gopher-embed`
 
 **API-020 MUST [V]** `fetch <hf-model> [--revision]`: downloads a model from Hugging Face and creates a model
-package with a manifest. The only place with network access (LP-7).
+package with a manifest. The download itself is in package `fetch`, which applications can
+call as well (ADR-021). Nothing else accesses the network, except `rerank.Setup` through `fetch` (LP-7).
 
 **API-021 MUST [V]** `quantize <package> <target>`: creates an int8 model package and reports the quality
 values from ENC-042.
